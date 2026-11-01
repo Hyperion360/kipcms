@@ -1,0 +1,152 @@
+<?php
+declare(strict_types=1);
+
+namespace Kip\Cms\Tests;
+
+use Kip\Cms\Tests\Support\Fixture;
+use Kip\Testing\TestClient;
+use PHPUnit\Framework\TestCase;
+
+final class PublicRenderTest extends TestCase
+{
+    private Fixture $fx;
+    private TestClient $http;
+
+    protected function setUp(): void
+    {
+        $this->fx = new Fixture();
+        $this->fx->seed();
+        $this->fx->reindex();
+        $this->http = new TestClient($this->fx->app());
+    }
+
+    protected function tearDown(): void
+    {
+        $this->fx->cleanup();
+    }
+
+    public function testHomeListsPublishedPostsNewestFirstInArticles(): void
+    {
+        $r = $this->http->get('/');
+        self::assertSame(200, $r->status);
+        self::assertSame(3, substr_count($r->body, '<article>'));
+        self::assertLessThan(strpos($r->body, 'Alpha'), strpos($r->body, 'Gamma'));
+        self::assertStringNotContainsString('Secret Draft', $r->body);
+        self::assertStringNotContainsString('Coming Later', $r->body);
+        self::assertStringContainsString('<title>Demo Site</title>', $r->body);
+    }
+
+    public function testLayoutHasLandmarksAndMarksTheCurrentNavItem(): void
+    {
+        $body = $this->http->get('/blog')->body;
+        foreach (['<header>', '<main', '<footer>', '<nav aria-label="Primary">', 'lang="en"'] as $needle) {
+            self::assertStringContainsString($needle, $body);
+        }
+        self::assertMatchesRegularExpression('#<a href="/blog" aria-current="page">Blog</a>#', $body);
+        self::assertDoesNotMatchRegularExpression('#<a href="/" aria-current#', $body);
+        self::assertStringNotContainsString('<script', $body);
+    }
+
+    public function testPostRendersAsArticleWithRelatedAsideAndTags(): void
+    {
+        $r = $this->http->get('/blog/alpha');
+        self::assertSame(200, $r->status);
+        self::assertStringContainsString('<article>', $r->body);
+        self::assertStringContainsString('<h1>Alpha</h1>', $r->body);
+        self::assertStringContainsString('<strong>world</strong>', $r->body);
+        self::assertStringContainsString('<aside aria-label="Related posts">', $r->body);
+        self::assertStringContainsString('href="/tag/seo"', $r->body);
+        self::assertStringContainsString('<time datetime="2026-10-27T09:00:00Z">2026-10-27</time>', $r->body);
+    }
+
+    public function testPostBodyScriptIsNeverExecutableMarkup(): void
+    {
+        $body = $this->http->get('/blog/gamma')->body;
+        self::assertStringNotContainsString('<script>alert', $body);
+    }
+
+    public function testDraftScheduledAndUnknownContentAre404(): void
+    {
+        foreach (['/blog/secret-draft', '/blog/coming-later', '/hidden', '/nope', '/blog/nope', '/tag/nothing', '/author/ghost', '/docs/guide/nope', '/docs/guide/cli'] as $path) {
+            $r = $this->http->get($path);
+            self::assertSame(404, $r->status, $path);
+            self::assertStringContainsString('<h1>Page Not Found</h1>', $r->body);
+        }
+        self::assertSame(404, $this->http->get('/pages/about')->status);
+        $past = $this->http->get('/', ['page' => '9']);
+        self::assertSame(404, $past->status);
+        self::assertStringContainsString('<h1>Page Not Found</h1>', $past->body);
+    }
+
+    public function testPageServedAtTopLevelSlug(): void
+    {
+        $r = $this->http->get('/about');
+        self::assertSame(200, $r->status);
+        self::assertStringContainsString('<h1>About</h1>', $r->body);
+        self::assertStringContainsString('<article>', $r->body);
+    }
+
+    public function testTagAndAuthorPages(): void
+    {
+        $tag = $this->http->get('/tag/seo');
+        self::assertSame(200, $tag->status);
+        self::assertSame(2, substr_count($tag->body, '<article>'));
+        $author = $this->http->get('/author/danilo');
+        self::assertSame(200, $author->status);
+        self::assertStringContainsString('Writes things', $author->body);
+        self::assertSame(3, substr_count($author->body, '<article>'));
+        self::assertSame(200, $this->http->get('/author/quiet')->status);
+    }
+
+    public function testDocsPageHasSidebarNavWithCurrentAndPrevNext(): void
+    {
+        $r = $this->http->get('/docs/guide/config');
+        self::assertSame(200, $r->status);
+        self::assertStringContainsString('<nav aria-label="Docs">', $r->body);
+        self::assertStringContainsString('<a href="/docs/guide/config" aria-current="page">Configure</a>', $r->body);
+        self::assertStringContainsString('<article>', $r->body);
+        self::assertStringContainsString('rel="prev" href="/docs/guide/install"', $r->body);
+        self::assertStringContainsString('rel="next" href="/docs/reference/cli"', $r->body);
+        self::assertLessThan(strpos($r->body, 'Files Format'), strpos($r->body, '>CLI<'));
+    }
+
+    public function testDocsIndexAndSearchRoutesBeatTheSectionSlugPattern(): void
+    {
+        self::assertSame(200, $this->http->get('/docs')->status);
+        $s = $this->http->get('/docs/search', ['q' => 'zebra']);
+        self::assertSame(200, $s->status);
+        self::assertStringContainsString('/docs/guide/config', $s->body);
+        self::assertStringNotContainsString('/blog/alpha', $s->body);
+    }
+
+    public function testSiteSearchEscapesTheQueryAndSnippets(): void
+    {
+        $r = $this->http->get('/search', ['q' => 'zebra']);
+        self::assertSame(200, $r->status);
+        self::assertStringContainsString('<mark>zebra</mark>', $r->body);
+        $x = $this->http->get('/search', ['q' => '"><script>alert(1)</script>']);
+        self::assertSame(200, $x->status);
+        self::assertStringNotContainsString('<script>alert', $x->body);
+        self::assertSame(200, $this->http->get('/search', ['q' => '"'])->status);
+        self::assertSame(200, $this->http->get('/search')->status);
+    }
+
+    public function testPaginationLinksAppearWhenThereAreMorePosts(): void
+    {
+        for ($i = 1; $i <= 9; $i++) {
+            $this->fx->write("posts/2026-09-0$i-p$i.md", $this->fx->post("P$i", "2026-09-0{$i}T09:00:00Z"));
+        }
+        $this->fx->reindex();
+        $first = (new TestClient($this->fx->app(false)))->get('/');
+        self::assertStringContainsString('rel="next" href="/?page=2"', $first->body);
+        $second = (new TestClient($this->fx->app(false)))->get('/', ['page' => '2']);
+        self::assertSame(200, $second->status);
+        self::assertStringContainsString('rel="prev" href="/?page=1"', $second->body);
+    }
+
+    public function testRoutedHeadersAreSane(): void
+    {
+        $r = $this->http->get('/blog/alpha');
+        self::assertStringContainsString('text/html', (string) ($r->headers['Content-Type'] ?? ''));
+    }
+}

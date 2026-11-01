@@ -30,6 +30,30 @@ final class Fixture
         mkdir($this->data, 0775, true);
     }
 
+    /** @return array<string, mixed> app config pointing at this fixture; pass false to run without a page cache */
+    public function config(bool $cache = true): array
+    {
+        $config = [
+            'env' => 'prod',
+            'db' => ['dsn' => 'sqlite:' . $this->data . '/cms.sqlite'],
+            'content_dir' => $this->content,
+            'data_dir' => $this->data,
+            'app_dir' => dirname(__DIR__, 2) . '/demo/app',
+            'views' => dirname(__DIR__, 2) . '/demo/app/views',
+            'controller_namespace' => 'App\\Controllers\\',
+        ];
+        if ($cache) {
+            $config['cache_db'] = ['dsn' => 'sqlite:' . $this->data . '/cache.sqlite', 'ttl_seconds' => 86400, 'max_pages' => 500];
+        }
+        return $config;
+    }
+
+    public function app(bool $cache = true): \Kip\App
+    {
+        $boot = require dirname(__DIR__, 2) . '/demo/app/boot.php';
+        return $boot($this->config($cache));
+    }
+
     public function cleanup(): void
     {
         $this->pdo = null;

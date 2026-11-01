@@ -19,7 +19,7 @@
     "minimum-stability": "dev",
     "prefer-stable": true,
     "autoload": { "psr-4": { "Kip\\Cms\\": "src/" } },
-    "autoload-dev": { "psr-4": { "Kip\\Cms\\Tests\\": "tests/" } },
+    "autoload-dev": { "psr-4": { "Kip\\Cms\\Tests\\": "tests/", "App\\": "demo/app/src/" } },
     "scripts": {
         "lint": "@php vendor/bin/phpstan analyse --no-progress --memory-limit=256M",
         "test": "@php vendor/bin/phpunit",

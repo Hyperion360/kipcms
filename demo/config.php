@@ -1,0 +1,20 @@
+<?php
+declare(strict_types=1);
+
+// KIP_DATA_DIR holds the SQLite files, KIP_CONTENT_DIR the markdown tree.
+// Unset, both live beside this file.
+$dataDir = getenv('KIP_DATA_DIR') ?: __DIR__ . '/data';
+$contentDir = getenv('KIP_CONTENT_DIR') ?: __DIR__ . '/content';
+
+return [
+    'env' => getenv('KIP_ENV') ?: 'prod',
+    'db' => ['dsn' => 'sqlite:' . $dataDir . '/cms.sqlite'],
+    'cache_db' => ['dsn' => 'sqlite:' . $dataDir . '/cache.sqlite', 'ttl_seconds' => 86400, 'max_pages' => 2000],
+    'content_dir' => $contentDir,
+    'data_dir' => $dataDir,
+    'app_dir' => __DIR__ . '/app',
+    'views' => __DIR__ . '/app/views',
+    'controller_namespace' => 'App\\Controllers\\',
+    'trusted_proxy' => (bool) getenv('KIP_TRUSTED_PROXY'),
+    'session_cookie_samesite' => 'Lax',
+];

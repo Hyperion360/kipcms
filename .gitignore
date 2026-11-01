@@ -7,3 +7,5 @@ AGENTS.local.md
 .gstack/
 tmp/
 .phpunit.result.cache
+demo/data/
+demo/vendor/

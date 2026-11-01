@@ -1,0 +1,14 @@
+{
+    "name": "kip/cms-demo",
+    "description": "Runnable KipCMS demo site",
+    "type": "project",
+    "license": "MIT",
+    "require": { "php": ">=8.3", "ext-pdo_sqlite": "*", "kip/cms": "*", "kip/framework": "*" },
+    "repositories": [
+        { "type": "path", "url": "..", "options": { "symlink": true } },
+        { "type": "path", "url": "../../MVC-Lite-routes", "options": { "symlink": true } }
+    ],
+    "autoload": { "psr-4": { "App\\": "app/src/" } },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}
