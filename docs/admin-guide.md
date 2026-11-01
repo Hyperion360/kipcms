@@ -28,7 +28,7 @@ If the file changed on disk after you opened it, perhaps from a script or anothe
 
 ## History
 
-Each file keeps its last twenty-five saved versions, tagged by why they were taken: save, publish, restore, overwrite, or delete. Open History from the editor to read an earlier version and restore it. Restoring is itself saved, so you can undo it.
+Each file keeps its last twenty-five saved versions, tagged by why they were taken: save, publish, restore, overwrite, or delete. Open History from the editor to read an earlier version and restore it. Restoring is itself saved, so you can undo it. If you restore a version that was scheduled and its time has since passed, it comes back as published, the same as the tick would have made it.
 
 ## Authors
 

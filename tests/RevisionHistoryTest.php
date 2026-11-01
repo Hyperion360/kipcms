@@ -63,6 +63,30 @@ final class RevisionHistoryTest extends TestCase
         self::assertCount(1, $this->rows());
     }
 
+    public function testRestoringAScheduledVersionWhoseTimeHasPassedPublishesItLikeTheTickWould(): void
+    {
+        $scheduled = str_replace('author: danilo', 'author: jane', $this->fx->post('Hello World', '2026-06-01T09:00:00Z', '', "the scheduled text\n", 'scheduled'));
+        (new \Kip\Cms\Revisions($this->fx->pdo()))->snapshot("posts/{$this->stem}.md", $scheduled, 'boss@example.test', 'save');
+        $id = $this->rows()[0]['id'];
+
+        $r = $this->http->postWithToken("/admin/cms/posts/restore/{$this->stem}", ['revision' => (string) $id]);
+        self::assertSame(302, $r->status, 'a past scheduled time is not a reason to refuse the restore');
+        $restored = Document::load($this->fx->content . "/posts/{$this->stem}.md");
+        self::assertSame("the scheduled text\n", $restored->body);
+        self::assertSame('published', $restored->meta['status']);
+    }
+
+    public function testRestoringAScheduledVersionStillInTheFutureKeepsItScheduled(): void
+    {
+        $scheduled = str_replace('author: danilo', 'author: jane', $this->fx->post('Hello World', '2099-06-01T09:00:00Z', '', "later text\n", 'scheduled'));
+        (new \Kip\Cms\Revisions($this->fx->pdo()))->snapshot("posts/{$this->stem}.md", $scheduled, 'boss@example.test', 'save');
+        $id = $this->rows()[0]['id'];
+
+        $r = $this->http->postWithToken("/admin/cms/posts/restore/{$this->stem}", ['revision' => (string) $id]);
+        self::assertSame(302, $r->status, $r->body);
+        self::assertSame('scheduled', Document::load($this->fx->content . "/posts/{$this->stem}.md")->meta['status']);
+    }
+
     public function testRestoreWritesTheOldTextBackAsANewRevisionedSave(): void
     {
         $this->saveBody("first version\n");

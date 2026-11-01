@@ -166,7 +166,14 @@ final class EditFlow
         } catch (FrontmatterException) {
             return $this->historyScreen($t, 'That version cannot be read as a document, so it was not restored.');
         }
-        $violations = $this->validator->validate($old, $this->saver->now());
+        $now = $this->saver->now();
+        $at = $old->meta['published_at'] ?? null;
+        $when = is_string($at) && $at !== '' ? Iso8601::parse($at) : null;
+        if (($old->meta['status'] ?? null) === 'scheduled' && $when !== null && $when <= $now) {
+            // Same rule as the tick: a scheduled post whose time has passed is simply published.
+            $old = $old->withMeta(array_merge($old->meta, ['status' => 'published']));
+        }
+        $violations = $this->validator->validate($old, $now);
         if ($violations !== []) {
             return $this->historyScreen($t, 'That version is no longer valid (' . $violations[0]->message . '), so it was not restored.');
         }
