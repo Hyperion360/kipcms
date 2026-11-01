@@ -20,8 +20,10 @@ use Kip\Session;
  * skips what it already holds). targetPath() is the only place a route becomes a file path.
  *
  * The parity contract: each exported HTML file is byte-identical to what the dynamic route
- * answers for the same content state. The one deliberate difference is the origin option, which
- * points the form actions that need PHP at the PHP origin.
+ * answers for the same content state. Two deliberate differences exist, both because a static
+ * host cannot do what PHP does: pagination links (?page=N, which static hosts ignore) become
+ * the page/N directories the files live in, and the origin option points the form actions that
+ * need PHP at the PHP origin.
  */
 final class Exporter
 {
@@ -58,6 +60,18 @@ final class Exporter
             throw new BuildException("KIP_E_BUILD_ORIGIN: the origin '$origin' must be a scheme and host with no path, such as https://origin.example.com.");
         }
         $this->origin = $origin;
+    }
+
+    /** An exporter wired to a booted app: its index, its redirects and its kernel. */
+    public static function fromApp(App $app, string $origin = '', string $assetsDir = ''): self
+    {
+        return new self(
+            $app->container->make(\PDO::class),
+            $app->container->make(Redirects::class),
+            self::kernelRenderer($app),
+            $origin,
+            $assetsDir,
+        );
     }
 
     /** The renderer for a booted app: one GET in-process, no HTTP loop. */
@@ -186,7 +200,7 @@ final class Exporter
                 throw new BuildException(sprintf('KIP_E_BUILD_RENDER: %s answered %d, expected %d.', $p->urlPath, $r['status'], $p->expect));
             }
             $t = self::targetPath($p);
-            $body = $p->format === self::FORMAT_FILE ? $r['body'] : $this->pointFormsAtOrigin($r['body']);
+            $body = $p->format === self::FORMAT_HTML ? $this->pointFormsAtOrigin(self::rewritePagination($r['body'])) : $r['body'];
             $files[$t] = new File($t, Delivery::contentType($t), Delivery::cacheControl($t), $body);
         }
         foreach ($this->generated() as $f) {
@@ -309,6 +323,21 @@ final class Exporter
         }
         ksort($files, SORT_STRING);
         return array_values($files);
+    }
+
+    /**
+     * Turns the listing addresses "BASE?page=N" into the directory the exported file lives in:
+     * "BASE/page/N" (BASE is "/" for the home feed), and "BASE?page=1" into BASE itself. It covers
+     * every quoted address, relative (pagination links) or absolute (canonical, social tags).
+     * The same rule targetPath() applies to files, so link and file cannot drift apart.
+     */
+    public static function rewritePagination(string $html): string
+    {
+        return (string) preg_replace_callback('#(["\'])((?:https?://[^/"\'\s?\#<>]+)?)(/[^"\'\s?\#<>]*)\?page=(\d+)(\#[^"\'\s<>]*)?\1#', static function (array $m): string {
+            [$q, $host, $path, $n, $frag] = [$m[1], $m[2], $m[3], (int) $m[4], $m[5] ?? ''];
+            $base = $path === '/' ? '' : $path;
+            return $q . $host . ($n > 1 ? $base . '/page/' . $n : ($base === '' ? '/' : $base)) . $frag . $q;
+        }, $html);
     }
 
     private function pointFormsAtOrigin(string $html): string

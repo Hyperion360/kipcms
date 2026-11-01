@@ -146,11 +146,78 @@ switch ($argv[1] ?? '') {
         }
         exit(0);
 
+    case 'cms:build':
+        // php bin/kip cms:build [--out=DIR] [--origin=URL] [--assets=DIR]
+        // php bin/kip cms:build --s3-bucket=NAME --s3-endpoint=URL [--s3-region=R] [--s3-prefix=P] [--s3-virtual-host] [--origin=URL]
+        // S3 credentials come from the environment only: KIP_S3_ACCESS_KEY_ID and KIP_S3_SECRET_ACCESS_KEY
+        // (AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are read when those are unset).
+        $flags = [];
+        foreach (array_slice($argv, 2) as $a) {
+            if (!str_starts_with($a, '--')) {
+                $flags['?'] = $a;
+                continue;
+            }
+            [$k, $v] = array_pad(explode('=', substr($a, 2), 2), 2, '');
+            $flags[$k] = $v;
+        }
+        $usage = "Usage: php bin/kip cms:build [--out=DIR] [--origin=https://origin.example.com] [--assets=DIR]\n"
+            . "       php bin/kip cms:build --s3-bucket=NAME --s3-endpoint=https://... [--s3-region=us-east-1] [--s3-prefix=P] [--s3-virtual-host] [--origin=URL]\n"
+            . "S3 credentials: set KIP_S3_ACCESS_KEY_ID and KIP_S3_SECRET_ACCESS_KEY in the environment (never on the command line).\n";
+        $known = ['out', 'origin', 'assets', 's3-bucket', 's3-endpoint', 's3-region', 's3-prefix', 's3-virtual-host'];
+        $toS3 = array_key_exists('s3-bucket', $flags) || array_key_exists('s3-endpoint', $flags);
+        if (array_diff_key($flags, array_flip($known)) !== []
+            || ($toS3 && (($flags['s3-bucket'] ?? '') === '' || ($flags['s3-endpoint'] ?? '') === '' || array_key_exists('out', $flags)))
+            || (!$toS3 && array_intersect_key($flags, array_flip(['s3-region', 's3-prefix', 's3-virtual-host'])) !== [])
+        ) {
+            fwrite(STDERR, $usage);
+            exit(2);
+        }
+        $buildConfig = $config;
+        unset($buildConfig['cache_db']); // a build renders from the index, never from a cache that might be stale
+        $boot = require __DIR__ . '/../app/boot.php';
+        $origin = (string) ($flags['origin'] ?? (getenv('KIP_ORIGIN') ?: ($config['static_origin'] ?? '')));
+        $assets = (string) ($flags['assets'] ?? ($config['public_dir'] ?? dirname((string) $config['app_dir']) . '/public'));
+        try {
+            $exporter = Kip\Cms\Exporter::fromApp($boot($buildConfig), $origin, $assets);
+            if ($toS3) {
+                $key = (string) (getenv('KIP_S3_ACCESS_KEY_ID') ?: getenv('AWS_ACCESS_KEY_ID'));
+                $secret = (string) (getenv('KIP_S3_SECRET_ACCESS_KEY') ?: getenv('AWS_SECRET_ACCESS_KEY'));
+                if ($key === '' || $secret === '') {
+                    fwrite(STDERR, "Set KIP_S3_ACCESS_KEY_ID and KIP_S3_SECRET_ACCESS_KEY in the environment.\n");
+                    exit(2);
+                }
+                $destination = new Kip\Cms\Export\S3Destination(new Kip\Cms\S3(
+                    $flags['s3-endpoint'],
+                    $flags['s3-bucket'],
+                    ($flags['s3-region'] ?? '') !== '' ? $flags['s3-region'] : 'us-east-1',
+                    $key,
+                    $secret,
+                    new Kip\Cms\StreamS3Transport(),
+                    !array_key_exists('s3-virtual-host', $flags),
+                    $flags['s3-prefix'] ?? ''
+                ));
+                $where = 's3://' . $flags['s3-bucket'];
+            } else {
+                $out = ($flags['out'] ?? '') !== '' ? $flags['out'] : dirname((string) $config['app_dir']) . '/dist';
+                $destination = new Kip\Cms\Export\LocalDestination($out);
+                $where = $out;
+            }
+            $report = $exporter->build($destination);
+        } catch (Kip\Cms\Export\BuildException | Kip\Cms\S3Exception $e) {
+            fwrite(STDERR, 'Build failed: ' . $e->getMessage() . "\n");
+            exit(1);
+        }
+        foreach ($report->warnings as $w) {
+            fwrite(STDERR, "Note: $w\n");
+        }
+        fwrite(STDOUT, sprintf("Built %d files into %s: %d written, %d unchanged.\n", $report->total(), $where, count($report->written), $report->skipped));
+        exit(0);
+
     case 'schedule:run':
         // From a once-a-minute system cron entry. Exits non-zero when any due job failed.
         exit((new Kip\Cron\Scheduler((string) $config['app_dir'], __FILE__))->runDue(new DateTimeImmutable()));
 
     default:
-        fwrite(STDERR, "Usage: php bin/kip cms:reindex | cms:tick | cms:redirect | cms:gsc:fetch | schedule:run | user:create\n");
+        fwrite(STDERR, "Usage: php bin/kip cms:reindex | cms:tick | cms:redirect | cms:gsc:fetch | cms:build | schedule:run | user:create\n");
         exit(2);
 }

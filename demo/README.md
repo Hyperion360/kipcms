@@ -19,3 +19,49 @@ When a page keeps appearing under Decliners and has no reason to exist, remove o
     php bin/kip cms:redirect /old-address /new-address --reason=kill-signal
 
 Redirects are permanent (301) by default and the page cache is cleared for you.
+
+## Static export
+
+`php bin/kip cms:build` renders every public page to flat files, so the site can be served without PHP. It reads the same index and runs the same controllers as the live site, in one process with no HTTP calls. The live PHP site keeps working exactly as before; the build is an extra way to publish.
+
+What lands in the output: a directory with an `index.html` for every page, post, docs page, tag, author and listing page (`blog/page/2/index.html`), plus `sitemap.xml`, `rss.xml`, `robots.txt`, a flat `404.html`, `search-index.json`, a `_redirects` file built from the redirects table, a `_headers` file, and every file in `public/` except PHP files and dotfiles (uploads in `public/media/` ride along). A static file in `public/` wins over a generated page at the same path, and the build says so.
+
+Two things differ from the live render, because a static host cannot do what PHP does. Listing links of the form `?page=2` become `/page/2` (static hosts ignore query strings), and, when you set an origin, the members and search forms point at your PHP site. Everything else is byte-for-byte what the live site answers, and the test suite checks that.
+
+Before it renders anything the build checks that no two routes would write the same file (a page with the slug `blog` and the blog listing, for example) and stops with both names if they would. A repeat build is cheap: a file the destination already holds with the same bytes is skipped and left untouched.
+
+### Self-hosting: build, then rsync to the docroot
+
+    php bin/kip cms:reindex
+    php bin/kip cms:build --out=dist --origin=https://admin.example.com
+    rsync -a --delete dist/ user@host:/var/www/example.com/
+
+`--out` defaults to `dist/` next to `app/`. `--delete` removes pages you have since unpublished; the build itself never deletes anything. Without `--origin` the forms keep their relative addresses, which is right when the static files and the PHP site share one domain.
+
+Scheduled posts go live when `cms:tick` runs, so on a cron the order is `php bin/kip cms:tick`, then `cms:build`, then the rsync.
+
+### Cloudflare R2 with Pages
+
+R2 is Cloudflare's S3-compatible storage. Creating a bucket and an API token is free within R2's free tier; check Cloudflare's current limits before relying on that.
+
+1. Create a bucket, then an API token with Object Read and Write on that bucket. Note the access key id, the secret and your account id.
+2. Put the credentials in the environment. They are never read from the command line or a config file:
+
+        export KIP_S3_ACCESS_KEY_ID=...
+        export KIP_S3_SECRET_ACCESS_KEY=...
+
+3. Build and upload:
+
+        php bin/kip cms:build \
+          --s3-bucket=my-site \
+          --s3-endpoint=https://ACCOUNT_ID.r2.cloudflarestorage.com \
+          --origin=https://admin.example.com
+
+   The client signs requests itself (AWS Signature Version 4, no libraries), so any S3-compatible store works: add `--s3-region=...` where the store needs a real region (the default is `us-east-1`, which R2 accepts), `--s3-prefix=site/` to publish under a folder, and `--s3-virtual-host` for stores that want `bucket.endpoint` addressing, such as AWS S3. Each file is sent with its content type and a cache-control value: HTML and feeds for five minutes, assets for a day, fingerprinted assets (a name like `app.3f9a1c2b.css`) for a year as `immutable`.
+4. Serve the bucket. Either attach a custom domain to the bucket in the R2 settings, or point a Pages project at it. Pages reads the `_redirects` and `_headers` files from the output, so redirects and the immutable caching work there. Plain S3 website hosting ignores both files, so on AWS set the equivalent redirect rules on the bucket by hand.
+
+Uploads skip anything unchanged: the build asks the store for each object's ETag first and only sends files whose bytes or headers differ.
+
+### Forms in static mode
+
+Search works without JavaScript by submitting to the origin, and `search-index.json` holds every public page's title, summary and the start of its text for a client-side search script to read. The members form posts to `--origin` too (or set `KIP_ORIGIN`, or `static_origin` in `config.php`). Note that the framework rejects cross-site form posts by default, so a signup from the static domain is refused until the origin accepts it. Either mark the members action as cross-site in the origin app, or route `/members/join` on the static domain to the origin (a Cloudflare Worker route or a proxy rule) and leave `--origin` unset. The admin never ships static.

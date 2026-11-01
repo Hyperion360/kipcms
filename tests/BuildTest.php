@@ -130,8 +130,17 @@ final class BuildTest extends TestCase
             self::assertFileDoesNotExist($this->out . '/' . $base . 'page/4/index.html');
         }
         self::assertFileExists($this->out . '/tag/bulk/page/3/index.html');
-        $dynamic = (new TestClient($this->fx->app()))->get('/tag/bulk', ['page' => '3']);
-        self::assertSame($dynamic->body, $this->read('tag/bulk/page/3/index.html'));
+        $dynamic = new TestClient($this->fx->app());
+        self::assertSame(Exporter::rewritePagination($dynamic->get('/tag/bulk', ['page' => '3'])->body), $this->read('tag/bulk/page/3/index.html'));
+        // Pagination links point at the directories the files live in, since a static host ignores ?page=N.
+        $mid = $this->read('tag/bulk/page/2/index.html');
+        self::assertStringContainsString('<a rel="prev" href="/tag/bulk">Newer Posts</a>', $mid);
+        self::assertStringContainsString('<a rel="next" href="/tag/bulk/page/3">Older Posts</a>', $mid);
+        self::assertStringNotContainsString('?page=', $mid);
+        self::assertStringContainsString('<a rel="prev" href="/">Newer Posts</a>', $this->read('page/2/index.html'));
+        self::assertStringContainsString('<a rel="next" href="/page/3">Older Posts</a>', $this->read('page/2/index.html'));
+        self::assertStringContainsString('<a rel="next" href="/blog/page/2">Older Posts</a>', $this->read('blog/index.html'));
+        self::assertStringContainsString('?page=2', $dynamic->get('/blog')->body, 'the dynamic site is unchanged');
     }
 
     public function testRedirectsFileMatchesTheTableRowForRow(): void
@@ -366,5 +375,51 @@ final class BuildTest extends TestCase
         $second = $this->exporter()->build(new LocalDestination($this->out));
         self::assertSame([], $second->written);
         self::assertLessThan(20.0, microtime(true) - $again);
+    }
+
+    /** @return array{0: int, 1: string} */
+    private function kip(string $args): array
+    {
+        $env = 'KIP_DATA_DIR=' . escapeshellarg($this->fx->data) . ' KIP_CONTENT_DIR=' . escapeshellarg($this->fx->content)
+            . ' KIP_S3_ACCESS_KEY_ID= KIP_S3_SECRET_ACCESS_KEY= AWS_ACCESS_KEY_ID= AWS_SECRET_ACCESS_KEY= KIP_ORIGIN=';
+        exec($env . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/demo/bin/kip') . ' ' . $args . ' 2>&1', $out, $code);
+        return [$code, implode("\n", $out)];
+    }
+
+    public function testTheCliBuildsToADirectoryAndASecondRunWritesNothing(): void
+    {
+        [$code, $out] = $this->kip('cms:build --out=' . escapeshellarg($this->out));
+        self::assertSame(0, $code, $out);
+        self::assertMatchesRegularExpression('/^Built \d+ files into .*: \d+ written, 0 unchanged\.$/m', $out);
+        self::assertSame((new TestClient($this->fx->app()))->get('/blog/alpha')->body, $this->read('blog/alpha/index.html'));
+        [$code, $out] = $this->kip('cms:build --out=' . escapeshellarg($this->out));
+        self::assertSame(0, $code, $out);
+        self::assertMatchesRegularExpression('/: 0 written, \d+ unchanged\.$/m', $out);
+    }
+
+    public function testTheCliPassesTheOriginThrough(): void
+    {
+        [$code, $out] = $this->kip('cms:build --out=' . escapeshellarg($this->out) . ' --origin=https://origin.example.com');
+        self::assertSame(0, $code, $out);
+        self::assertStringContainsString('action="https://origin.example.com/members/join"', $this->read('blog/alpha/index.html'));
+        [$code, $out] = $this->kip('cms:build --out=' . escapeshellarg($this->out) . ' --origin=nonsense');
+        self::assertSame(1, $code);
+        self::assertStringContainsString('KIP_E_BUILD_ORIGIN', $out);
+    }
+
+    public function testTheCliS3PathNeedsCredentialsFromTheEnvironmentAndNeverTouchesTheNetworkWithoutThem(): void
+    {
+        [$code, $out] = $this->kip('cms:build --s3-bucket=site --s3-endpoint=https://acct.r2.cloudflarestorage.com');
+        self::assertSame(2, $code);
+        self::assertStringContainsString('KIP_S3_ACCESS_KEY_ID', $out);
+    }
+
+    public function testTheCliRejectsUnusableFlagCombinations(): void
+    {
+        foreach (['--s3-bucket=site', '--s3-endpoint=https://x.test', '--s3-region=eu', '--bogus', '--out=x --s3-bucket=b --s3-endpoint=https://x.test'] as $args) {
+            [$code, $out] = $this->kip('cms:build ' . $args);
+            self::assertSame(2, $code, $args);
+            self::assertStringContainsString('Usage: php bin/kip cms:build', $out);
+        }
     }
 }
