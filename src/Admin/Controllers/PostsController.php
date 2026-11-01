@@ -12,8 +12,10 @@ use Kip\Cms\Document;
 use Kip\Database;
 use Kip\Http\Request;
 use Kip\Http\Response;
+use Kip\Routing\Delete;
 use Kip\Routing\Get;
 use Kip\Routing\Post;
+use Kip\Routing\Put;
 
 final class PostsController
 {
@@ -32,6 +34,8 @@ final class PostsController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function index(): Response
     {
         if ($deny = $this->gate->guard()) {
@@ -71,6 +75,8 @@ final class PostsController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function new(): Response
     {
         return $this->gate->guard() ?? $this->screen->render('posts/new', 'New post', ['nav' => 'posts', 'error' => null, 'title_value' => '']);
@@ -78,6 +84,8 @@ final class PostsController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function create(): Response
     {
         if ($deny = $this->gate->guard('POST')) {
@@ -99,6 +107,8 @@ final class PostsController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function edit(string $file): Response
     {
         return $this->flow->edit(EditTarget::post($file));
@@ -106,6 +116,8 @@ final class PostsController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function save(string $file): Response
     {
         return $this->flow->persist(EditTarget::post($file), 'save');
@@ -113,6 +125,8 @@ final class PostsController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function publish(string $file): Response
     {
         return $this->flow->persist(EditTarget::post($file), 'publish');
@@ -121,6 +135,8 @@ final class PostsController
     /** Saves what the person reviewed on the conflict screen over the newer file. */
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function overwrite(string $file): Response
     {
         $intent = $this->request->postStr('intent');
@@ -129,6 +145,8 @@ final class PostsController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function schedule(string $file): Response
     {
         return $this->flow->persist(EditTarget::post($file), 'schedule');
@@ -136,6 +154,8 @@ final class PostsController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function unpublish(string $file): Response
     {
         return $this->flow->unpublish(EditTarget::post($file));
@@ -143,6 +163,8 @@ final class PostsController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function history(string $file): Response
     {
         return $this->flow->history(EditTarget::post($file));
@@ -150,6 +172,8 @@ final class PostsController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function restore(string $file): Response
     {
         return $this->flow->restore(EditTarget::post($file));

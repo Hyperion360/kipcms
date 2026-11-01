@@ -8,8 +8,10 @@ use Kip\Cms\Admin\Gate;
 use Kip\Cms\Admin\Screen;
 use Kip\Database;
 use Kip\Http\Response;
+use Kip\Routing\Delete;
 use Kip\Routing\Get;
 use Kip\Routing\Post;
+use Kip\Routing\Put;
 
 /** Email captures: a list and a CSV download. The table is persistent, so a rebuild never clears it. */
 final class MembersController
@@ -25,6 +27,8 @@ final class MembersController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function index(): Response
     {
         if ($deny = $this->gate->guard()) {
@@ -40,6 +44,8 @@ final class MembersController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function export(): Response
     {
         if ($deny = $this->gate->guard()) {

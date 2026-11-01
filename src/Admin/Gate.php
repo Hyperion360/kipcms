@@ -35,8 +35,9 @@ final class Gate
     /**
      * Null means the request may proceed. $verb is the one verb the action serves: the
      * router would answer a wrong verb with a 405 before this runs, which would confirm
-     * the route to a stranger, so admin actions accept GET and POST at the router and
-     * the verb is enforced here, after the login check.
+     * the route to a stranger, so admin actions accept GET, POST, PUT and DELETE at the router and
+     * the verb is enforced here, after the login check. PUT and DELETE are declared only so they
+     * reach this check. PATCH and OPTIONS have no router attribute and still get the router's 405.
      */
     public function guard(string $verb = 'GET'): ?Response
     {

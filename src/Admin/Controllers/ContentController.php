@@ -13,8 +13,10 @@ use Kip\Cms\Validator;
 use Kip\Database;
 use Kip\Http\Request;
 use Kip\Http\Response;
+use Kip\Routing\Delete;
 use Kip\Routing\Get;
 use Kip\Routing\Post;
+use Kip\Routing\Put;
 
 /**
  * Pages and docs pages. The list and the create form live here; editing is the same EditFlow
@@ -40,6 +42,8 @@ final class ContentController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function index(): Response
     {
         if ($deny = $this->gate->guard()) {
@@ -65,6 +69,8 @@ final class ContentController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function new(): Response
     {
         return $this->gate->guard() ?? $this->form([], ['type' => 'page', 'title' => '', 'section' => '', 'order' => '1']);
@@ -72,6 +78,8 @@ final class ContentController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function create(): Response
     {
         if ($deny = $this->gate->guard('POST')) {
@@ -119,6 +127,8 @@ final class ContentController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function edit(string $dir, string $file): Response
     {
         return $this->flow->edit(EditTarget::content($dir, $file));
@@ -126,6 +136,8 @@ final class ContentController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function save(string $dir, string $file): Response
     {
         return $this->flow->persist(EditTarget::content($dir, $file), 'save');
@@ -133,6 +145,8 @@ final class ContentController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function publish(string $dir, string $file): Response
     {
         return $this->flow->persist(EditTarget::content($dir, $file), 'publish');
@@ -140,6 +154,8 @@ final class ContentController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function schedule(string $dir, string $file): Response
     {
         return $this->flow->persist(EditTarget::content($dir, $file), 'schedule');
@@ -147,6 +163,8 @@ final class ContentController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function overwrite(string $dir, string $file): Response
     {
         $intent = $this->request->postStr('intent');
@@ -155,6 +173,8 @@ final class ContentController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function unpublish(string $dir, string $file): Response
     {
         return $this->flow->unpublish(EditTarget::content($dir, $file));
@@ -162,6 +182,8 @@ final class ContentController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function history(string $dir, string $file): Response
     {
         return $this->flow->history(EditTarget::content($dir, $file));
@@ -169,6 +191,8 @@ final class ContentController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function restore(string $dir, string $file): Response
     {
         return $this->flow->restore(EditTarget::content($dir, $file));

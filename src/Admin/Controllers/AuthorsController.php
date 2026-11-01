@@ -11,8 +11,10 @@ use Kip\Cms\Document;
 use Kip\Database;
 use Kip\Http\Request;
 use Kip\Http\Response;
+use Kip\Routing\Delete;
 use Kip\Routing\Get;
 use Kip\Routing\Post;
+use Kip\Routing\Put;
 
 /** Authors: list, create, edit and delete. Each author is the file content/authors/<id>.md. */
 final class AuthorsController
@@ -31,6 +33,8 @@ final class AuthorsController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function index(): Response
     {
         if ($deny = $this->gate->guard()) {
@@ -47,6 +51,8 @@ final class AuthorsController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function new(): Response
     {
         return $this->gate->guard() ?? $this->form(null, [], ['id' => '', 'name' => '', 'bio' => '', 'url' => '']);
@@ -54,6 +60,8 @@ final class AuthorsController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function create(): Response
     {
         if ($deny = $this->gate->guard('POST')) {
@@ -75,6 +83,8 @@ final class AuthorsController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function edit(string $id): Response
     {
         if ($deny = $this->gate->guard()) {
@@ -94,6 +104,8 @@ final class AuthorsController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function update(string $id): Response
     {
         if ($deny = $this->gate->guard('POST')) {
@@ -121,6 +133,8 @@ final class AuthorsController
     /** Refused while any content file names this author, so no post is left pointing at nobody. */
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function delete(string $id): Response
     {
         if ($deny = $this->gate->guard('POST')) {

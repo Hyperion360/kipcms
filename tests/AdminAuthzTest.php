@@ -40,6 +40,26 @@ final class AdminAuthzTest extends TestCase
         }
     }
 
+    /** PATCH and OPTIONS cannot be claimed: the router only knows GET, POST, PUT and DELETE (see docs/security.md). */
+    public function testAnonymousGetsTheSame404ForEveryVerbOnEveryAdminPath(): void
+    {
+        $unknown = $this->client(null)->request('GET', '/admin/cms/posts');
+        foreach (array_merge(Routes::GET, Routes::POST) as $path) {
+            foreach (['PUT', 'DELETE'] as $verb) {
+                $r = $this->client(null)->request($verb, $path);
+                self::assertSame(404, $r->status, "$verb $path");
+                self::assertSame($unknown->body, $r->body, "$verb $path");
+                self::assertArrayNotHasKey('Allow', $r->headers, "$verb $path");
+            }
+        }
+    }
+
+    public function testAnAdminGetsA405ForAWrongVerbOnARealScreen(): void
+    {
+        $r = $this->client(true)->request('DELETE', '/admin/cms/posts');
+        self::assertSame(405, $r->status);
+    }
+
     public function testAnonymousGetsA404EvenWithAForgedUserIdInASessionWithoutAnEpoch(): void
     {
         $http = new TestClient($this->fx->app());

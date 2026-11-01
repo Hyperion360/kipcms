@@ -9,8 +9,10 @@ use Kip\Cms\Media;
 use Kip\Cms\MediaException;
 use Kip\Http\Request;
 use Kip\Http\Response;
+use Kip\Routing\Delete;
 use Kip\Routing\Get;
 use Kip\Routing\Post;
+use Kip\Routing\Put;
 
 /**
  * Upload, list and re-describe media. The media path travels as a form field, never in the URL,
@@ -28,6 +30,8 @@ final class MediaController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function index(): Response
     {
         if ($deny = $this->gate->guard()) {
@@ -43,6 +47,8 @@ final class MediaController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function upload(): Response
     {
         if ($deny = $this->gate->guard('POST')) {
@@ -58,6 +64,8 @@ final class MediaController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function alt(): Response
     {
         if ($deny = $this->gate->guard('POST')) {

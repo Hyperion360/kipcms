@@ -8,8 +8,10 @@ use Kip\Cms\Admin\Screen;
 use Kip\Cms\Performance;
 use Kip\Http\Request;
 use Kip\Http\Response;
+use Kip\Routing\Delete;
 use Kip\Routing\Get;
 use Kip\Routing\Post;
+use Kip\Routing\Put;
 
 /** Content Performance: 28-day Search Console movers and decliners, joined to the index. Read-only. */
 final class PerformanceController
@@ -24,6 +26,8 @@ final class PerformanceController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function index(): Response
     {
         if ($deny = $this->gate->guard()) {

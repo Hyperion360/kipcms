@@ -10,8 +10,10 @@ use Kip\Cms\CachePurger;
 use Kip\Cms\Settings;
 use Kip\Http\Request;
 use Kip\Http\Response;
+use Kip\Routing\Delete;
 use Kip\Routing\Get;
 use Kip\Routing\Post;
+use Kip\Routing\Put;
 
 /**
  * Edits content/settings.json. Settings feed canonical URLs, JSON-LD, the sitemap and the feed
@@ -31,6 +33,8 @@ final class SettingsController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function index(): Response
     {
         if ($deny = $this->gate->guard()) {
@@ -53,6 +57,8 @@ final class SettingsController
 
     #[Get]
     #[Post]
+    #[Put]
+    #[Delete]
     public function save(): Response
     {
         if ($deny = $this->gate->guard('POST')) {
