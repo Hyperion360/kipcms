@@ -46,7 +46,7 @@ The nightly import pulls page and query numbers from Google Search Console into 
 2. In Search Console, open Settings, Users and permissions, and add the service account's email address as a Restricted user.
 3. Set two environment variables for the CLI: `KIP_GSC_CREDENTIALS` (path to the JSON key) and `KIP_GSC_SITE` (the property exactly as Search Console lists it, such as `https://example.com/` or `sc-domain:example.com`).
 4. Run `php bin/kip cms:gsc:fetch` once. With no date it fetches yesterday, or catches up from the last stored date (at most seven days). `--date=YYYY-MM-DD` fetches one day. Running a date again replaces it, so repeats never double count.
-5. For the nightly run, add one system cron line: `* * * * * cd /path/to/site && php bin/kip schedule:run`. The entry in `app/schedule.php` fires at 03:30.
+5. For the nightly run, add one system cron line: `* * * * * cd /path/to/site && php bin/kip schedule:run`. `app/schedule.php` has an every-minute tick (so this one line also publishes scheduled posts) and the nightly Search Console import at 03:30.
 
 Signing the Google sign-in assertion needs PHP's `openssl` extension, and fetching needs `allow_url_fopen`. If either is missing the command stops and says so. A failed run exits non-zero, and the admin screen shows the error next to the date of the last good snapshot.
 

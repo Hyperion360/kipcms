@@ -52,6 +52,39 @@ switch ($argv[1] ?? '') {
         // Like cms:reindex: a file that could not be read is a failure the cron should show.
         exit($r->errors === [] ? 0 : 1);
 
+    case 'cms:validate':
+        // Rebuilds the index first (it is disposable), so author references resolve against fresh data.
+        $m = Maintenance::fromConfig($config);
+        $r = $m->reindex();
+        foreach ($r->errors as $path => $why) {
+            fwrite(STDERR, "$path: $why\n");
+        }
+        $v = $m->validate();
+        if ($v->isEmpty()) {
+            fwrite(STDOUT, "No validation problems.\n");
+        } else {
+            fwrite(STDOUT, sprintf("%d validation %s:\n", $v->total(), $v->total() === 1 ? 'problem' : 'problems'));
+            foreach ($v->shown() as $violation) {
+                fwrite(STDOUT, '  ' . $violation . "\n");
+            }
+            if ($v->hidden() > 0) {
+                fwrite(STDOUT, sprintf("  ... and %d more\n", $v->hidden()));
+            }
+        }
+        exit($v->isEmpty() && $r->errors === [] ? 0 : 1);
+
+    case 'cms:sitemap':
+        // Counts what sitemap.xml lists right now, then clears the cached pages so the next request rebuilds it.
+        $db = new Kip\Database((string) $config['db']['dsn']);
+        $settings = new Kip\Cms\Settings((string) $config['content_dir']);
+        $xml = Kip\Cms\Sitemap::xml((new Kip\Cms\Query($db))->sitemapRows(), $settings->baseUrl() ?: 'http://localhost', $settings->timezone());
+        Kip\Cms\CachePurger::fromConfig($config)->purgeContent();
+        fwrite(STDOUT, sprintf("Sitemap lists %d URLs, cached pages cleared.\n", substr_count($xml, '<loc>')));
+        if ($settings->baseUrl() === '') {
+            fwrite(STDERR, "Note: base_url is not set in settings.json, so the live site answers 404 for /sitemap.xml.\n");
+        }
+        exit(0);
+
     case 'user:create':
         // php bin/kip user:create <email> <password> [--admin]
         [$email, $password] = [$argv[2] ?? '', $argv[3] ?? ''];
@@ -251,6 +284,6 @@ switch ($argv[1] ?? '') {
         exit((new Kip\Cron\Scheduler((string) $config['app_dir'], __FILE__))->runDue(new DateTimeImmutable()));
 
     default:
-        fwrite(STDERR, "Usage: php bin/kip cms:new | cms:reindex | cms:tick | cms:redirect | cms:gsc:fetch | cms:build | schedule:run | user:create\n");
+        fwrite(STDERR, "Usage: php bin/kip cms:new | cms:reindex | cms:tick | cms:validate | cms:sitemap | cms:redirect | cms:gsc:fetch | cms:build | schedule:run | user:create\n");
         exit(2);
 }

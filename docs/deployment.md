@@ -31,7 +31,13 @@ Scheduled posts, edits made outside the admin, and cache clearing are handled by
 
     * * * * * cd /path/to/site && php bin/kip cms:tick
 
-The nightly Search Console import is a separate job. Once you have set it up, `php bin/kip schedule:run` runs the entries in `app/schedule.php` that are due, and the import fires at 03:30. It needs its own once-a-minute cron line, as described in `demo/README.md`.
+If a file cannot be read (for example broken front matter), the tick skips it, keeps its old index row, prints the file and the reason on STDERR, and exits 1, so a cron mailer shows it. The live site writes the same message to the PHP error log. The tick retries and reports it every minute until the file is fixed or deleted. Other files still publish on time.
+
+`php bin/kip schedule:run` runs the entries in `app/schedule.php` that are due. The demo ships an every-minute tick entry and the nightly Search Console import at 03:30. With that one cron line (`* * * * * cd /path/to/site && php bin/kip schedule:run`) you do not need the separate `cms:tick` line. See `demo/README.md`.
+
+Two more commands help before a deploy. `php bin/kip cms:validate` rebuilds the index, prints every validation problem with its file, line and code, and exits 1 if there are any. `php bin/kip cms:sitemap` prints how many URLs `sitemap.xml` lists and clears the cached pages so the next request rebuilds it.
+
+Search result pages are never page-cached. They carry `X-Robots-Tag: noindex`, which the cache refuses to store, so a flood of distinct queries cannot push real pages out.
 
 ## Environment Variables
 

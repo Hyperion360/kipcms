@@ -32,7 +32,9 @@ Commands (run from demo/):
 
     php bin/kip cms:new <post|page|docs> <slug> [--section=NAME]   scaffold a draft, never overwrites
     php bin/kip cms:reindex        rebuild the index, print publish gate problems (file, line, code, hint)
-    php bin/kip cms:tick           publish due scheduled files, scan edits, purge cache
+    php bin/kip cms:tick           publish due scheduled files, scan edits, purge cache; an unreadable file is printed on STDERR, exit 1
+    php bin/kip cms:validate       reindex, print every validation problem, exit 1 if any
+    php bin/kip cms:sitemap        print the sitemap URL count, clear cached pages
     php bin/kip cms:redirect <from> <to> [--status=301] [--reason=text]
     php bin/kip cms:build [--out=dist] [--origin=URL] [--s3-bucket=NAME --s3-endpoint=URL]
     php bin/kip user:create <email> <password> [--admin]

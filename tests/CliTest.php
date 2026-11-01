@@ -231,4 +231,51 @@ final class CliTest extends TestCase
         self::assertStringContainsString('posts/2026-11-01-broken.md: KIP_E_FRONTMATTER_SYNTAX', $out);
         self::assertStringContainsString('Flipped 0 scheduled', $out);
     }
+
+    public function testValidatePrintsProblemsAndExitsOne(): void
+    {
+        $this->cleanSite();
+        $this->fx->write('posts/2026-10-31-thin.md', "---\ntitle: Thin\nstatus: published\npublished_at: 2026-10-31T09:00:00Z\nauthor: danilo\n---\nNo summary here.\n");
+        [$code, $out] = $this->kip('cms:validate');
+        self::assertSame(1, $code, $out);
+        self::assertStringContainsString('1 validation problem:', $out);
+        self::assertMatchesRegularExpression('#posts/2026-10-31-thin\.md(:\d+)? KIP_E_\w+ summary:#', $out);
+    }
+
+    public function testValidateOfACleanTreeExitsZero(): void
+    {
+        $this->cleanSite();
+        [$code, $out] = $this->kip('cms:validate');
+        self::assertSame(0, $code, $out);
+        self::assertStringContainsString('No validation problems.', $out);
+    }
+
+    public function testSitemapCommandCountsUrlsAndClearsTheCachedSitemap(): void
+    {
+        $this->fx->write('settings.json', '{"name":"S","base_url":"https://example.test"}');
+        $this->kip('cms:reindex');
+        $this->cache('/sitemap.xml');
+        self::assertSame('HIT', $this->cache('/sitemap.xml'));
+        [$code, $out] = $this->kip('cms:sitemap');
+        self::assertSame(0, $code, $out);
+        self::assertMatchesRegularExpression('/Sitemap lists \d+ URLs/', $out);
+        $live = (new TestClient($this->fx->app()))->get('/sitemap.xml');
+        self::assertSame(substr_count($live->body, '<loc>'), (int) preg_replace('/\D+(\d+) URLs.*/s', '$1', $out));
+        self::assertSame('MISS', (string) $live->headers['X-Kip-Cache']);
+    }
+
+    public function testTheEveryMinuteScheduleEntryRunsTheTickAndThrowsOnABrokenFile(): void
+    {
+        $this->kip('cms:reindex');
+        $run = function (): array {
+            $env = 'KIP_DATA_DIR=' . escapeshellarg($this->fx->data) . ' KIP_CONTENT_DIR=' . escapeshellarg($this->fx->content);
+            $code = '$s = require ' . var_export(dirname(__DIR__) . '/demo/app/schedule.php', true) . '; try { $s["* * * * *"](); echo "ok"; } catch (Throwable $e) { echo "threw: " . $e->getMessage(); }';
+            exec($env . ' ' . escapeshellarg(PHP_BINARY) . ' -d display_errors=1 -r ' . escapeshellarg('require ' . var_export(dirname(__DIR__) . '/vendor/autoload.php', true) . ';' . $code) . ' 2>&1', $out);
+            return $out;
+        };
+        self::assertSame(['ok'], $run());
+        $this->fx->write('posts/2026-11-01-broken.md', "---\ntitle: [oops\n---\nbody\n", 1_700_000_900);
+        $out = implode("\n", $run());
+        self::assertStringContainsString('threw: tick skipped: posts/2026-11-01-broken.md: KIP_E_FRONTMATTER_SYNTAX', $out);
+    }
 }
