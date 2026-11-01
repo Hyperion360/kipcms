@@ -29,10 +29,10 @@ final class Head
     public function home(int $page, string $base = '/'): array
     {
         $isHome = $base === '/';
-        return [
-            'kind' => $isHome ? 'home' : 'collection', 'title' => $isHome ? $this->settings->name() : 'Blog', 'page' => $page,
+        return $this->paged([
+            'kind' => $isHome ? 'home' : 'collection', 'title' => $isHome ? $this->settings->name() : 'Blog',
             'crumbs' => $isHome ? [] : [['Home', '/'], ['Blog', '/blog']],
-        ];
+        ], $page, $isHome ? 'Latest Posts' : null);
     }
 
     /**
@@ -79,7 +79,7 @@ final class Head
     /** @return array<string, mixed> */
     public function tag(string $tag, int $page): array
     {
-        return ['kind' => 'collection', 'title' => "Tag: $tag", 'page' => $page, 'crumbs' => [['Home', '/'], ['Blog', '/blog'], ["Tag: $tag", "/tag/$tag"]]];
+        return $this->paged(['kind' => 'collection', 'title' => "Tag: $tag", 'crumbs' => [['Home', '/'], ['Blog', '/blog'], ["Tag: $tag", "/tag/$tag"]]], $page);
     }
 
     /**
@@ -89,7 +89,26 @@ final class Head
     public function author(array $row, int $page = 1): array
     {
         $person = $this->person(self::s($row, 'id'), $row);
-        return ['kind' => 'author', 'title' => self::s($row, 'name'), 'description' => mb_substr(self::s($row, 'bio'), 0, 160), 'page' => $page, 'author' => $person];
+        return $this->paged(['kind' => 'author', 'title' => self::s($row, 'name'), 'description' => mb_substr(self::s($row, 'bio'), 0, 160), 'author' => $person], $page);
+    }
+
+    /**
+     * Past the first page of a listing, the title and description say which page it is, so the pages of
+     * one listing are not duplicates of each other in a search result. Page one is unchanged.
+     *
+     * @param array<string, mixed> $d
+     * @param string|null $title replaces the descriptor title on pages past the first (the home page lists posts, so its site name is no help)
+     * @return array<string, mixed>
+     */
+    private function paged(array $d, int $page, ?string $title = null): array
+    {
+        if ($page <= 1) {
+            return $d;
+        }
+        $d['title'] = ($title ?? self::s($d, 'title')) . " (Page $page)";
+        $base = self::s($d, 'description');
+        $d['description'] = trim("Page $page. " . ($base !== '' ? $base : $this->settings->description()));
+        return $d;
     }
 
     /** @return array<string, mixed> */

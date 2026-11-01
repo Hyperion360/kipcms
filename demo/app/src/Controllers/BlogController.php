@@ -49,9 +49,14 @@ final class BlogController
         if ($feed['posts'] === [] && $page > 1) {
             return $this->notFound->respond();
         }
-        return new Response($this->view->render('blog/index', $this->frame->with('', [
+        return new Response($this->view->render('blog/index', $this->frame->with($page > 1 ? "Latest Posts (Page $page)" : '', [
             'heading' => 'Latest Posts', 'posts' => $feed['posts'], 'hasNext' => $feed['hasNext'], 'page' => $page, 'base' => $base,
         ], $this->head->home($page, $base))));
+    }
+
+    private static function pageSuffix(int $page): string
+    {
+        return $page > 1 ? " (Page $page)" : '';
     }
 
     /** @param \Closure(int): Response $render */
@@ -89,7 +94,7 @@ final class BlogController
         if ($feed['posts'] === []) {
             return $this->notFound->respond();
         }
-        return new Response($this->view->render('blog/index', $this->frame->with("Tag: $tag", [
+        return new Response($this->view->render('blog/index', $this->frame->with("Tag: $tag" . self::pageSuffix($page), [
             'heading' => "Posts Tagged $tag", 'posts' => $feed['posts'], 'hasNext' => $feed['hasNext'], 'page' => $page, 'base' => "/tag/$tag",
         ], $this->head->tag($tag, $page))));
     }
@@ -110,7 +115,7 @@ final class BlogController
         if ($author === null || $author['posts'] === []) {
             return $this->notFound->respond();
         }
-        return new Response($this->view->render('blog/author', $this->frame->with((string) $author['name'], [
+        return new Response($this->view->render('blog/author', $this->frame->with((string) $author['name'] . self::pageSuffix($page), [
             'author' => $author, 'page' => $page, 'base' => "/author/$id",
         ], $this->head->author($author, $page))));
     }

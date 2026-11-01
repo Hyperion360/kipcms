@@ -185,4 +185,29 @@ final class PublicRenderTest extends TestCase
         self::assertSame(404, $this->http->get('/page/9')->status);
         self::assertSame(404, $this->http->get('/tag/cms/page/9')->status);
     }
+
+    public function testPagedListingsCarryThePageNumberInTitleAndDescription(): void
+    {
+        for ($i = 1; $i <= 12; $i++) {
+            $d = sprintf('2026-09-%02d', $i);
+            $this->fx->write("posts/$d-p$i.md", $this->fx->post("P$i", "{$d}T09:00:00Z", "tags: [bulk]\n"));
+        }
+        $this->fx->reindex();
+        $http = new TestClient($this->fx->app(false));
+        $meta = static function (string $html, string $pattern): string {
+            return preg_match($pattern, $html, $m) === 1 ? html_entity_decode($m[1]) : '';
+        };
+        foreach ([['/', '/page/2'], ['/blog', '/blog/page/2'], ['/tag/bulk', '/tag/bulk/page/2'], ['/author/danilo', '/author/danilo/page/2']] as [$first, $second]) {
+            $one = $http->get($first)->body;
+            $two = $http->get($second)->body;
+            self::assertStringNotContainsString('(Page', $meta($one, '#<title>(.*?)</title>#'), $first);
+            self::assertStringContainsString(' (Page 2)', $meta($two, '#<title>(.*?)</title>#'), $second);
+            self::assertStringContainsString(' (Page 2)', $meta($two, '#property="og:title" content="(.*?)"#'), $second);
+            $d1 = $meta($one, '#name="description" content="(.*?)"#');
+            $d2 = $meta($two, '#name="description" content="(.*?)"#');
+            self::assertNotSame($d1, $d2, "$second needs its own description");
+            self::assertStringContainsString('Page 2', $d2, $second);
+            self::assertStringNotContainsString('Page', $d1, $first);
+        }
+    }
 }
