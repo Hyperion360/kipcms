@@ -82,6 +82,7 @@ CREATE TABLE IF NOT EXISTS content_index (
 );
 CREATE INDEX IF NOT EXISTS idx_content_feed ON content_index(type, status, published_at_utc DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_content_slug ON content_index(type, slug) WHERE status != 'draft';
+CREATE INDEX IF NOT EXISTS idx_content_author ON content_index(author, type, status, published_at_utc DESC);
 
 CREATE TABLE IF NOT EXISTS authors (
   id TEXT PRIMARY KEY,
