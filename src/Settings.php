@@ -112,6 +112,9 @@ final class Settings
      * edit. $change gets the stored map and returns the new map, or null to leave the file alone.
      * Returns whether the file was written.
      *
+     * Do not call the Saver, another Settings write, or anything else that takes the save lock from inside
+     * $change: the lock is held while it runs and is not reentrant, so a nested call waits on itself forever.
+     *
      * @param \Closure(array<string, mixed>): (array<string, mixed>|null) $change
      */
     public function update(\Closure $change): bool
