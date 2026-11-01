@@ -27,7 +27,7 @@ final class Validator
     public const SEGMENT = '[a-z0-9]+(?:[-_][a-z0-9]+)*';
     public const SEGMENT_RE = '/^' . self::SEGMENT . '$/D';
 
-    private const SLUG = '/^[a-z0-9-]+$/D';
+    public const SLUG = '/^[a-z0-9-]+$/D';
 
     public function __construct(private readonly \PDO $db)
     {

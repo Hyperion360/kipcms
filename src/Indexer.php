@@ -244,6 +244,13 @@ final class Indexer
             $slug = Document::slugify(preg_replace('/^\d{4}-\d{2}-\d{2}-/', '', pathinfo($rel, PATHINFO_FILENAME)) ?? '');
         }
 
+        if ($status !== 'draft' && preg_match(Validator::SLUG, $slug) !== 1) {
+            // The slug becomes a URL, a file path in the export and a redirect target, so it is checked here
+            // and not only by cms:validate and the admin: a hand-edited file must not slip past either.
+            $report->errors[$rel] = 'KIP_E_SLUG_FORMAT: a published slug may only contain a-z, 0-9 and hyphens';
+            return;
+        }
+
         if ($status !== 'draft') {
             $st = $this->db->prepare("SELECT path FROM content_index WHERE type = ? AND slug = ? AND status != 'draft' AND path != ?");
             $st->execute([$type, $slug, $rel]);

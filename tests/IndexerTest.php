@@ -312,4 +312,23 @@ final class IndexerTest extends TestCase
         $this->assertSame(['status' => 'verified'], $meta['fact_check']);
         $this->assertSame([['key' => 'smith', 'page' => 3]], $meta['citations']);
     }
+
+    public function testAPublishedSlugOutsideTheGrammarIsRejectedAtIndexTime(): void
+    {
+        foreach (['//evil.com', 'Has Caps', 'a/b', '..', 'x?y'] as $bad) {
+            $this->write('posts/bad.md', $this->post('Bad', "slug: '$bad'\n"));
+            $report = $this->indexer()->rebuild();
+            $this->assertArrayHasKey('posts/bad.md', $report->errors, $bad);
+            $this->assertStringContainsString('KIP_E_SLUG_FORMAT', $report->errors['posts/bad.md']);
+            $this->assertSame(0, (int) $this->db->query("SELECT COUNT(*) FROM content_index WHERE path = 'posts/bad.md'")->fetchColumn(), $bad);
+        }
+        $this->write('posts/bad.md', $this->post('Bad', "slug: fine-slug\n"));
+        $this->assertSame([], $this->indexer()->rebuild()->errors);
+    }
+
+    public function testADraftWithAnOddSlugIsStillIndexedSoItCanBeFixedInTheAdmin(): void
+    {
+        $this->write('posts/draft.md', "---\ntitle: D\nstatus: draft\nslug: '//evil.com'\n---\nBody.\n");
+        $this->assertSame([], $this->indexer()->rebuild()->errors);
+    }
 }

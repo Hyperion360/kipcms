@@ -445,4 +445,21 @@ final class BuildTest extends TestCase
         self::assertNotContains('/author/quiet', $targets);
         self::assertContains('/author/danilo', $targets);
     }
+
+    public function testSearchIndexDropsAnIndexRowWhoseUrlIsNotAPlainSitePath(): void
+    {
+        $db = $this->fx->pdo();
+        $db->exec("INSERT INTO content_index (path, type, status, slug, title, meta, file_hash, file_mtime, indexed_at)
+                   VALUES ('pages/evil.md', 'page', 'published', '//evil.com', 'Evil', '{}', 'h', 1, '2026-01-01')");
+        $db->exec("INSERT INTO content_html (path, html) VALUES ('pages/evil.md', '<p>x</p>')");
+        $files = $this->exporter()->render([]);
+        $index = '';
+        foreach ($files as $f) {
+            if ($f->target === 'search-index.json') {
+                $index = $f->bytes();
+            }
+        }
+        self::assertStringNotContainsString('evil.com', $index);
+        self::assertStringContainsString('"u":"/about"', $index, 'good pages stay');
+    }
 }

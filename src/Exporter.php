@@ -363,9 +363,14 @@ final class Exporter
                               ORDER BY ci.type, ci.docs_section, ci.slug");
         $docs = [];
         foreach ($rows as $r) {
+            // The index is disposable data: a URL that is not a plain site path never reaches the search file.
+            $url = Redirects::normalize(Redirects::urlFor((string) $r['type'], (string) $r['slug'], (string) $r['docs_section']));
+            if ($url === null) {
+                continue;
+            }
             $text = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $r['html']), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
             $docs[] = [
-                'u' => Redirects::urlFor((string) $r['type'], (string) $r['slug'], (string) $r['docs_section']),
+                'u' => $url,
                 't' => (string) $r['title'],
                 's' => (string) $r['summary'],
                 'k' => (string) $r['type'],
