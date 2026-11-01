@@ -89,6 +89,9 @@ final class Tick
             $scan = $this->indexer->scanChanged();
             $report->drift = [...$scan->indexed, ...$scan->removed];
             $changed = $report->drift !== [];
+            // An admin save that crashed after indexing but before purging leaves this mark.
+            $pending = $this->purgePending();
+            $changed = $changed || $pending;
 
             foreach ($this->due() as $rel) {
                 if ($this->flip($rel)) {
@@ -99,6 +102,9 @@ final class Tick
             $report->settingsChanged = $this->purger->syncSettings($this->db, $this->settings);
             if ($changed) {
                 $this->purger->purgeContent();
+            }
+            if ($pending) {
+                $this->db->prepare('DELETE FROM cms_meta WHERE k = ?')->execute([Admin\Saver::PENDING]);
             }
             $report->purged = $changed || $report->settingsChanged;
             // Written last: a crash above leaves the watermark stale, so the next request retries.
@@ -134,6 +140,13 @@ final class Tick
         $doc->withMeta(array_merge($doc->meta, ['status' => 'published']))->save($abs);
         $this->indexer->indexFile($rel);
         return true;
+    }
+
+    private function purgePending(): bool
+    {
+        $st = $this->db->prepare('SELECT 1 FROM cms_meta WHERE k = ?');
+        $st->execute([Admin\Saver::PENDING]);
+        return $st->fetchColumn() !== false;
     }
 
     private function minute(): int

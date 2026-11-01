@@ -9,8 +9,13 @@ use App\Controllers\SearchController;
 use App\Controllers\SeoController;
 use Kip\App;
 use Kip\Cms\Admin\Routes as AdminRoutes;
+use Kip\Cms\Admin\Saver;
+use Kip\Cms\CachePurger;
 use Kip\Cms\ContentDb;
+use Kip\Cms\Indexer;
+use Kip\Cms\Revisions;
 use Kip\Cms\Settings;
+use Kip\Cms\Validator;
 use Kip\Session;
 
 /**
@@ -28,7 +33,13 @@ return static function (array $config, ?Session $session = null): App {
     ContentDb::migrate($pdo);
 
     $app = new App($config, $session);
-    $app->container->instance(Settings::class, new Settings((string) $config['content_dir']));
+    $content = (string) $config['content_dir'];
+    $settings = new Settings($content);
+    $app->container->instance(Settings::class, $settings);
+    // Admin writes go through a raw PDO, so the framework's write tap never fires: the Saver purges explicitly.
+    $revisions = new Revisions($pdo);
+    $app->container->instance(Validator::class, new Validator($pdo));
+    $app->container->instance(Saver::class, new Saver($pdo, new Indexer($pdo, $content), CachePurger::fromConfig($config), $revisions, $settings, $content));
 
     // Narrow patterns first, the catch-all page slug last.
     $app->route('/auth/login', AuthController::class, 'login');

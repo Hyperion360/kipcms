@@ -1,0 +1,66 @@
+<?php /** @var \Kip\View $this */ $this->layout('layout');
+$meta = $doc->meta;
+$publishedAt = is_string($meta['published_at'] ?? null) ? $meta['published_at'] : '';
+?>
+<header class="kip-pagehead">
+  <div>
+    <h1>Edit post</h1>
+    <p class="kip-lede">
+      <span class="kip-chip kip-chip-<?= $this->e($status) ?>"><?= $this->e($status) ?></span>
+      <?php if ($publishedAt !== ''): ?> Published <?= $this->e($publishedAt) ?>.<?php endif; ?>
+      <?php if ($status === 'published'): ?> <a href="/blog/<?= $this->e($slug) ?>" target="_blank" rel="noopener">View live</a><?php endif; ?>
+    </p>
+  </div>
+  <a class="kip-btn kip-btn-quiet" href="/admin/cms/posts">Back to posts</a>
+</header>
+<?php if ($notice !== ''): ?><p class="kip-notice" role="status"><?= $this->e($notice) ?></p><?php endif; ?>
+<?php if ($report !== null && !$report->isEmpty()): ?>
+  <div class="kip-alert" role="alert">
+    <strong><?= (int) $report->total() ?> <?= $report->total() === 1 ? 'problem' : 'problems' ?> to fix first. Nothing was saved.</strong>
+    <ul>
+      <?php foreach ($report->shown() as $v): ?>
+        <li><strong><?= $this->e($v->field) ?>:</strong> <?= $this->e($v->message) ?><?php if ($v->hint !== null): ?> <span class="kip-hint">Hint: <?= $this->e($v->hint) ?></span><?php endif; ?> <code><?= $this->e($v->code) ?></code></li>
+      <?php endforeach; ?>
+    </ul>
+    <?php if ($report->hidden() > 0): ?><p>And <?= (int) $report->hidden() ?> more.</p><?php endif; ?>
+  </div>
+<?php endif; ?>
+<form class="kip-form" method="post" action="/admin/cms/posts/save/<?= $this->e($stem) ?>">
+  <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
+  <input type="hidden" name="original_title" value="<?= $this->e($originalTitle) ?>">
+  <label class="kip-field">Title
+    <input type="text" name="title" maxlength="400" value="<?= $this->e($meta['title'] ?? '') ?>">
+  </label>
+  <label class="kip-field">Slug
+    <input type="text" name="slug" value="<?= $this->e($slug) ?>">
+    <span class="kip-hint">The address: /blog/<?= $this->e($slug !== '' ? $slug : 'your-slug') ?>. It follows the title until you edit it by hand.</span>
+  </label>
+  <label class="kip-field">Summary
+    <input type="text" name="summary" value="<?= $this->e($meta['summary'] ?? '') ?>">
+    <span class="kip-hint">Up to 160 characters. Becomes the meta description.</span>
+  </label>
+  <label class="kip-field">Author
+    <select name="author">
+      <option value="">No author</option>
+      <?php $known = false; foreach ($authors as $a): $known = $known || $a['id'] === $author; ?>
+        <option value="<?= $this->e($a['id']) ?>"<?= $a['id'] === $author ? ' selected' : '' ?>><?= $this->e($a['name']) ?> (<?= $this->e($a['id']) ?>)</option>
+      <?php endforeach; ?>
+      <?php if ($author !== '' && !$known): ?><option value="<?= $this->e($author) ?>" selected><?= $this->e($author) ?> (not in the authors list)</option><?php endif; ?>
+    </select>
+    <?php if ($authors === []): ?><span class="kip-hint">No authors yet. <a href="/admin/cms/authors/new">Create one</a> before you publish.</span><?php endif; ?>
+  </label>
+  <label class="kip-field">Tags
+    <input type="text" name="tags" value="<?= $this->e($tags) ?>">
+    <span class="kip-hint">Comma separated. Spaces become hyphens.</span>
+  </label>
+  <label class="kip-field">Body (markdown)
+    <textarea name="body" rows="20">
+<?= $this->e($doc->body) ?></textarea>
+  </label>
+  <div class="kip-actions">
+    <button class="kip-btn kip-btn-quiet" type="submit"><?= $status === 'draft' ? 'Save draft' : 'Save changes' ?></button>
+    <?php if ($status !== 'published'): ?>
+      <button class="kip-btn" type="submit" formaction="/admin/cms/posts/publish/<?= $this->e($stem) ?>">Publish</button>
+    <?php endif; ?>
+  </div>
+</form>

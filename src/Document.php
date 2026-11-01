@@ -95,7 +95,7 @@ final class Document
             throw new \RuntimeException("cannot create directory: $dir");
         }
         $bytes = $this->render();
-        $lock = fopen($dir . '/.kip-write.lock', 'c');
+        $lock = @fopen($dir . '/.kip-write.lock', 'c');
         if ($lock === false || !flock($lock, LOCK_EX)) {
             throw new \RuntimeException("cannot lock directory for write: $dir");
         }

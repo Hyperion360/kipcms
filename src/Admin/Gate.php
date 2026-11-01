@@ -18,7 +18,7 @@ use Kip\Session;
  *   so the CMS checks the session itself through the framework's Auth class.
  * - Logged in but not an admin: redirect to the login page. Read from the
  *   database on every request, and anything but an explicit 1 is refused.
- * - Any POST: the session CSRF token must match, else 403.
+ * - A POST action: the session CSRF token must match, else 403.
  */
 final class Gate
 {
@@ -30,8 +30,13 @@ final class Gate
     ) {
     }
 
-    /** Null means the request may proceed. */
-    public function guard(): ?Response
+    /**
+     * Null means the request may proceed. $verb is the one verb the action serves: the
+     * router would answer a wrong verb with a 405 before this runs, which would confirm
+     * the route to a stranger, so admin actions accept GET and POST at the router and
+     * the verb is enforced here, after the login check.
+     */
+    public function guard(string $verb = 'GET'): ?Response
     {
         if ($this->session->get('user_id') === null || !$this->auth->sessionValid()) {
             return new Response('Page not found', 404);
@@ -39,8 +44,11 @@ final class Gate
         if (!$this->isAdmin()) {
             return Response::redirect('/auth/login');
         }
-        if ($this->request->method !== 'GET' && $this->request->method !== 'HEAD'
-            && !$this->session->validateCsrf($this->request->postStr('_token'))) {
+        $method = $this->request->method === 'HEAD' ? 'GET' : $this->request->method;
+        if ($method !== $verb) {
+            return (new Response('Method not allowed', 405))->withHeader('Allow', $verb);
+        }
+        if ($verb === 'POST' && !$this->session->validateCsrf($this->request->postStr('_token'))) {
             return new Response('Invalid or missing CSRF token', 403);
         }
         return null;
