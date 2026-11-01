@@ -455,12 +455,18 @@ final class Indexer
             $fn();
             return;
         }
-        $this->db->beginTransaction();
+        // IMMEDIATE takes the write lock now. A deferred transaction reads first and fails with
+        // 'database is locked' on its first write if another process committed in between.
+        $this->db->exec('BEGIN IMMEDIATE');
         try {
             $fn();
-            $this->db->commit();
+            $this->db->exec('COMMIT');
         } catch (\Throwable $e) {
-            $this->db->rollBack();
+            try {
+                $this->db->exec('ROLLBACK');
+            } catch (\PDOException) {
+                // already rolled back by SQLite
+            }
             throw $e;
         }
     }

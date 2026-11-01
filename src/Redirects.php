@@ -264,12 +264,21 @@ final class Redirects
     private function inTransaction(\Closure $work): void
     {
         $nested = $this->db->inTransaction();
-        $nested ? $this->db->exec('SAVEPOINT redirects_put') : $this->db->beginTransaction();
+        // BEGIN IMMEDIATE: take the write lock up front (see Indexer::atomically).
+        $this->db->exec($nested ? 'SAVEPOINT redirects_put' : 'BEGIN IMMEDIATE');
         try {
             $work();
-            $nested ? $this->db->exec('RELEASE redirects_put') : $this->db->commit();
+            $this->db->exec($nested ? 'RELEASE redirects_put' : 'COMMIT');
         } catch (\Throwable $e) {
-            $nested ? $this->db->exec('ROLLBACK TO redirects_put; RELEASE redirects_put') : $this->db->rollBack();
+            if ($nested) {
+                $this->db->exec('ROLLBACK TO redirects_put; RELEASE redirects_put');
+            } else {
+                try {
+                    $this->db->exec('ROLLBACK');
+                } catch (\PDOException) {
+                    // already rolled back by SQLite
+                }
+            }
             throw $e;
         }
     }
