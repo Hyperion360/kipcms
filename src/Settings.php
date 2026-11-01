@@ -97,13 +97,42 @@ final class Settings
 
     /**
      * Replaces settings.json atomically (temp file, then rename), so a reader never sees half a
-     * file. Callers pass the whole map, unknown keys included.
+     * file. Callers pass the whole map, unknown keys included. For a change that depends on the
+     * current contents, use update() so the read and the write share one lock.
      *
      * @param array<string, mixed> $data
      */
     public function write(array $data): void
     {
-        $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
+        $this->locked(fn() => $this->put($data));
+    }
+
+    /**
+     * Read-modify-write under the shared save lock, so two admins saving at once never lose an
+     * edit. $change gets the stored map and returns the new map, or null to leave the file alone.
+     * Returns whether the file was written.
+     *
+     * @param \Closure(array<string, mixed>): (array<string, mixed>|null) $change
+     */
+    public function update(\Closure $change): bool
+    {
+        return $this->locked(function () use ($change): bool {
+            $next = $change($this->all());
+            if ($next === null) {
+                return false;
+            }
+            $this->put($next);
+            return true;
+        });
+    }
+
+    /**
+     * @template T
+     * @param \Closure(): T $work
+     * @return T
+     */
+    private function locked(\Closure $work): mixed
+    {
         if (!is_dir($this->contentDir) && !@mkdir($this->contentDir, 0775, true) && !is_dir($this->contentDir)) {
             throw new \RuntimeException('cannot create ' . $this->contentDir);
         }
@@ -112,6 +141,18 @@ final class Settings
         if ($lock === false || !flock($lock, LOCK_EX)) {
             throw new \RuntimeException('cannot lock the content directory for a settings write');
         }
+        try {
+            return $work();
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    /** @param array<string, mixed> $data */
+    private function put(array $data): void
+    {
+        $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
         $tmp = $this->contentDir . '/.settings.json.tmp.' . bin2hex(random_bytes(6));
         try {
             if (file_put_contents($tmp, $json) !== strlen($json)) {
@@ -127,8 +168,6 @@ final class Settings
             if (is_file($tmp)) {
                 @unlink($tmp);
             }
-            flock($lock, LOCK_UN);
-            fclose($lock);
         }
     }
 

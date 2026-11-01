@@ -47,4 +47,36 @@ final class SettingsWriteTest extends TestCase
         proc_close($proc);
         self::assertSame('From worker', (new Settings($this->dir))->name());
     }
+
+    public function testInterleavedUpdatesDoNotLoseEachOther(): void
+    {
+        $s = new Settings($this->dir);
+        $s->write(['name' => 'Base']);
+        $cmd = [PHP_BINARY, __DIR__ . '/fixtures/settings_update_worker.php', dirname(__DIR__) . '/vendor/autoload.php', $this->dir, 'from_worker'];
+        $proc = null;
+        $pipes = [];
+        // The first update has read the file and is still working when the second one starts.
+        $s->update(function (array $all) use (&$proc, &$pipes, $cmd): array {
+            $proc = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+            usleep(800_000);
+            self::assertTrue(proc_get_status($proc)['running'], 'the second update must wait for the first');
+            $all['from_main'] = 'main';
+            return $all;
+        });
+        self::assertSame('done', stream_get_contents($pipes[1]));
+        proc_close($proc);
+        $all = $s->all();
+        self::assertSame('main', $all['from_main'] ?? null);
+        self::assertSame('worker', $all['from_worker'] ?? null);
+        self::assertSame('Base', $all['name']);
+    }
+
+    public function testUpdateReturningNullWritesNothing(): void
+    {
+        $s = new Settings($this->dir);
+        $s->write(['name' => 'Base']);
+        $before = $s->hash();
+        self::assertFalse($s->update(static fn(array $all): ?array => null));
+        self::assertSame($before, $s->hash());
+    }
 }

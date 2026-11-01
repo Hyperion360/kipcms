@@ -62,11 +62,15 @@ final class SettingsController
         foreach (SettingsForm::FIELDS as $field) {
             $in[$field] = $this->request->postStr($field);
         }
-        [$next, $errors] = SettingsForm::apply($this->settings->all(), $in);
+        $errors = [];
+        // The read and the write share one lock, so a second admin's save is never overwritten.
+        $this->settings->update(static function (array $current) use ($in, &$errors): ?array {
+            [$next, $errors] = SettingsForm::apply($current, $in);
+            return $errors === [] ? $next : null;
+        });
         if ($errors !== []) {
             return $this->form($errors, array_map('trim', $in), '', 422);
         }
-        $this->settings->write($next);
         // Stores the new file hash too, so the next Tick does not purge a second time.
         $this->purger->syncSettings($this->pdo, $this->settings);
         return Response::redirect('/admin/cms/settings?done=saved');
