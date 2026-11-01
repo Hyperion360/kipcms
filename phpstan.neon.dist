@@ -4,3 +4,5 @@ parameters:
         - src
         - demo/app/src
         - demo/app/boot.php
+    excludePaths:
+        - src/Admin/views

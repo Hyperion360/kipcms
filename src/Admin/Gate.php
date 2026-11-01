@@ -1,0 +1,60 @@
+<?php
+declare(strict_types=1);
+
+namespace Kip\Cms\Admin;
+
+use Kip\Auth;
+use Kip\Database;
+use Kip\Http\Request;
+use Kip\Http\Response;
+use Kip\Session;
+
+/**
+ * The one door into /admin/cms. Called first by every admin action.
+ *
+ * - No valid login (no session, a revoked one, a missing users table): 404, so
+ *   the admin's existence is not confirmed to strangers. The framework's own
+ *   #[Auth] gate answers guests with a redirect, which would reveal the route,
+ *   so the CMS checks the session itself through the framework's Auth class.
+ * - Logged in but not an admin: redirect to the login page. Read from the
+ *   database on every request, and anything but an explicit 1 is refused.
+ * - Any POST: the session CSRF token must match, else 403.
+ */
+final class Gate
+{
+    public function __construct(
+        private readonly Auth $auth,
+        private readonly Session $session,
+        private readonly Request $request,
+        private readonly Database $db,
+    ) {
+    }
+
+    /** Null means the request may proceed. */
+    public function guard(): ?Response
+    {
+        if ($this->session->get('user_id') === null || !$this->auth->sessionValid()) {
+            return new Response('Page not found', 404);
+        }
+        if (!$this->isAdmin()) {
+            return Response::redirect('/auth/login');
+        }
+        if ($this->request->method !== 'GET' && $this->request->method !== 'HEAD'
+            && !$this->session->validateCsrf($this->request->postStr('_token'))) {
+            return new Response('Invalid or missing CSRF token', 403);
+        }
+        return null;
+    }
+
+    /** Who is signed in, for "saved_by" and the header. */
+    public function email(): string
+    {
+        return (string) ($this->auth->user()['email'] ?? '');
+    }
+
+    private function isAdmin(): bool
+    {
+        $row = $this->db->one('SELECT is_admin FROM users WHERE id = ?', [$this->session->get('user_id')]);
+        return $row !== null && (string) $row['is_admin'] === '1';
+    }
+}

@@ -1,12 +1,14 @@
 <?php
 declare(strict_types=1);
 
+use App\Controllers\AuthController;
 use App\Controllers\BlogController;
 use App\Controllers\DocsController;
 use App\Controllers\PageController;
 use App\Controllers\SearchController;
 use App\Controllers\SeoController;
 use Kip\App;
+use Kip\Cms\Admin\Routes as AdminRoutes;
 use Kip\Cms\ContentDb;
 use Kip\Cms\Settings;
 use Kip\Session;
@@ -29,6 +31,10 @@ return static function (array $config, ?Session $session = null): App {
     $app->container->instance(Settings::class, new Settings((string) $config['content_dir']));
 
     // Narrow patterns first, the catch-all page slug last.
+    $app->route('/auth/login', AuthController::class, 'login');
+    $app->route('/auth/attempt', AuthController::class, 'attempt');
+    $app->route('/auth/logout', AuthController::class, 'logout');
+    AdminRoutes::register($app);
     $app->route('/', BlogController::class, 'home');
     $app->route('/blog', BlogController::class, 'home');
     $app->route('/blog/<slug>', BlogController::class, 'show');

@@ -47,7 +47,26 @@ switch ($argv[1] ?? '') {
         ));
         exit(0);
 
+    case 'user:create':
+        // php bin/kip user:create <email> <password> [--admin]
+        [$email, $password] = [$argv[2] ?? '', $argv[3] ?? ''];
+        if ($email === '' || strlen($password) < 8) {
+            fwrite(STDERR, "Usage: php bin/kip user:create <email> <password at least 8 characters> [--admin]\n");
+            exit(2);
+        }
+        $pdo = Kip\Cms\ContentDb::open(substr((string) $config['db']['dsn'], strlen('sqlite:')));
+        Kip\Cms\ContentDb::migrate($pdo);
+        try {
+            $pdo->prepare('INSERT INTO users (email, password_hash, is_admin) VALUES (?, ?, ?)')
+                ->execute([$email, password_hash($password, PASSWORD_DEFAULT), in_array('--admin', $argv, true) ? 1 : 0]);
+        } catch (PDOException) {
+            fwrite(STDERR, "A user with that email already exists.\n");
+            exit(1);
+        }
+        fwrite(STDOUT, "Created $email.\n");
+        exit(0);
+
     default:
-        fwrite(STDERR, "Usage: php bin/kip cms:reindex | cms:tick\n");
+        fwrite(STDERR, "Usage: php bin/kip cms:reindex | cms:tick | user:create\n");
         exit(2);
 }

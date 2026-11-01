@@ -79,6 +79,14 @@ final class Fixture
         return $this->pdo;
     }
 
+    /** Inserts a login row with a real password hash (so TestClient::actingAs seeds the epoch); returns its id. */
+    public function user(string $email, bool $admin, string $password = 'secret-pass'): int
+    {
+        $st = $this->pdo()->prepare('INSERT INTO users (email, password_hash, is_admin) VALUES (?, ?, ?)');
+        $st->execute([$email, password_hash($password, PASSWORD_DEFAULT), $admin ? 1 : 0]);
+        return (int) $this->pdo()->lastInsertId();
+    }
+
     public function indexer(): Indexer
     {
         return new Indexer($this->pdo(), $this->content, fn(): int => $this->clock);

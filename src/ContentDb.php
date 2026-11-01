@@ -55,7 +55,17 @@ final class ContentDb
     {
         self::probeFts5($db, $ftsModule);
         $db->exec(self::SCHEMA);
+        self::upgrade($db);
         $db->exec("CREATE VIRTUAL TABLE IF NOT EXISTS content_search USING $ftsModule(title, summary, body)");
+    }
+
+    /** Adds columns that CREATE TABLE IF NOT EXISTS cannot add to a database made by an older build. */
+    private static function upgrade(\PDO $db): void
+    {
+        $cols = array_column($db->query('PRAGMA table_info(revisions)')->fetchAll(), 'name');
+        if (!in_array('reason', $cols, true)) {
+            $db->exec("ALTER TABLE revisions ADD COLUMN reason TEXT NOT NULL DEFAULT 'save'");
+        }
     }
 
     private const SCHEMA = <<<'SQL'
@@ -107,9 +117,30 @@ CREATE TABLE IF NOT EXISTS cms_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS revisions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   path TEXT NOT NULL, hash TEXT NOT NULL, body TEXT NOT NULL,
-  saved_by TEXT NOT NULL, saved_at TEXT NOT NULL
+  saved_by TEXT NOT NULL, saved_at TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT 'save'
 );
 CREATE INDEX IF NOT EXISTS idx_revisions_path ON revisions (path, id DESC);
+
+-- Login for the admin: the shape the framework's Auth class expects (users and
+-- login_attempts with its kind column and time indexes). Kept outside PERSISTENT
+-- because they are framework tables, not CMS content; a rebuild never touches them.
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  is_admin INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS login_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL,
+  ip TEXT NOT NULL,
+  attempted_at TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'login'
+);
+CREATE INDEX IF NOT EXISTS idx_login_attempts_email_time ON login_attempts (email, julianday(attempted_at));
+CREATE INDEX IF NOT EXISTS idx_login_attempts_ip_time ON login_attempts (ip, julianday(attempted_at));
+CREATE INDEX IF NOT EXISTS idx_login_attempts_time ON login_attempts (julianday(attempted_at));
 
 CREATE TABLE IF NOT EXISTS media_index (
   path TEXT PRIMARY KEY,
