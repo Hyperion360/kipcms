@@ -109,6 +109,14 @@ R2 is Cloudflare's S3-compatible storage. Creating a bucket and an API token is 
 
 Uploads skip anything unchanged: the build asks the store for each object's ETag first and only sends files whose bytes or headers differ.
 
+### Hosts without a redirects file
+
+`_redirects` works on Cloudflare Pages and Netlify. On a host that ignores it, add `--alias-pages` to the build. Each stored redirect then also becomes a small HTML page at the old address with a meta refresh, a canonical link to the new address, a `noindex` hint and a plain link. It is a fallback: browsers follow it, but it answers 200, not 301, so search engines see a soft redirect. A redirect whose old address is a live page, a file already in the output, or not a plain file path is skipped with a note.
+
+### Client-side search
+
+Add `--client-search` and the static `/search` page gets one small script, `kip-search.js`, that reads `search-index.json` in the browser and lists matches for `?q=`. This is the one exception to the no-script default, and it is opt-in and static only: the live site never serves it. The script builds results with `textContent`, so nothing from the index is parsed as markup. Without JavaScript the page shows a plain link to `search-without-javascript.html`, which explains the form and points at the blog.
+
 ### Forms in static mode
 
 Search works without JavaScript by submitting to the origin, and `search-index.json` holds every public page's title, summary and the start of its text for a client-side search script to read. The members form posts to `--origin` too (or set `KIP_ORIGIN`, or `static_origin` in `config.php`). Note that the framework rejects cross-site form posts by default, so a signup from the static domain is refused until the origin accepts it. Either mark the members action as cross-site in the origin app, or route `/members/join` on the static domain to the origin (a Cloudflare Worker route or a proxy rule) and leave `--origin` unset. The admin never ships static.

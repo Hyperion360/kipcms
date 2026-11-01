@@ -8,6 +8,7 @@ use Kip\Cms\Export\BuildException;
 use Kip\Cms\Export\BuildReport;
 use Kip\Cms\Export\Delivery;
 use Kip\Cms\Export\Destination;
+use Kip\Cms\Export\Fallbacks;
 use Kip\Cms\Export\File;
 use Kip\Cms\Export\Page;
 use Kip\Http\Request;
@@ -45,6 +46,8 @@ final class Exporter
      * @param \Closure(string, array<string, string>): array{status: int, body: string} $render one GET through the kernel
      * @param string $origin the PHP origin (https://origin.example.com) that members and search forms post to; '' leaves them relative
      * @param string $assetsDir a public directory whose files ship beside the pages; '' ships none
+     * @param bool $aliasPages write a meta-refresh page for each redirect, for hosts that ignore _redirects
+     * @param bool $clientSearch add the opt-in search script to the static search page
      */
     public function __construct(
         private readonly \PDO $db,
@@ -52,6 +55,8 @@ final class Exporter
         \Closure $render,
         string $origin = '',
         private readonly string $assetsDir = '',
+        private readonly bool $aliasPages = false,
+        private readonly bool $clientSearch = false,
     ) {
         $this->render = $render;
         $origin = rtrim($origin, '/');
@@ -62,7 +67,7 @@ final class Exporter
     }
 
     /** An exporter wired to a booted app: its index, its redirects and its kernel. */
-    public static function fromApp(App $app, string $origin = '', string $assetsDir = ''): self
+    public static function fromApp(App $app, string $origin = '', string $assetsDir = '', bool $aliasPages = false, bool $clientSearch = false): self
     {
         return new self(
             $app->container->make(\PDO::class),
@@ -70,6 +75,8 @@ final class Exporter
             self::kernelRenderer($app),
             $origin,
             $assetsDir,
+            $aliasPages,
+            $clientSearch,
         );
     }
 
@@ -201,9 +208,15 @@ final class Exporter
             }
             $t = self::targetPath($p);
             $body = $p->format === self::FORMAT_HTML ? $this->pointFormsAtOrigin($r['body']) : $r['body'];
+            if ($this->clientSearch && $p->urlPath === '/search') {
+                $body = $this->withSearchBlock($body);
+            }
             $files[$t] = new File($t, Delivery::contentType($t), Delivery::cacheControl($t), $body);
         }
         foreach ($this->generated() as $f) {
+            $files[$f->target] = $f;
+        }
+        foreach ($this->aliasFiles($files) as $f) {
             $files[$f->target] = $f;
         }
         foreach ($this->assets() as $f) {
@@ -289,6 +302,48 @@ final class Exporter
             new File('_redirects', Delivery::contentType('_redirects'), Delivery::SHORT, $this->redirectsFile()),
             new File('_headers', Delivery::contentType('_headers'), Delivery::SHORT, $this->headersFile()),
         ];
+        return $out;
+    }
+
+    private function withSearchBlock(string $html): string
+    {
+        $at = strpos($html, '</form>');
+        return $at === false ? $html : substr_replace($html, "</form>\n" . rtrim(Fallbacks::searchBlock(), "\n"), $at, strlen('</form>'));
+    }
+
+    /**
+     * The opt-in extras as files: one meta-refresh page per redirect, and the search script with its note.
+     * A path a live page or asset already owns is skipped, as are paths that are not safe to write.
+     *
+     * @param array<string, File> $taken files already planned, keyed by target
+     * @return list<File>
+     */
+    private function aliasFiles(array $taken): array
+    {
+        $out = [];
+        if ($this->clientSearch) {
+            foreach ([Fallbacks::SEARCH_SCRIPT => Fallbacks::searchScript(), Fallbacks::SEARCH_NOTE => Fallbacks::noteHtml()] as $t => $body) {
+                if (isset($taken[$t])) {
+                    $this->warnings[] = "$t is taken by another file, so the client-side search extra is incomplete.";
+                    continue;
+                }
+                $out[] = new File($t, Delivery::contentType($t), Delivery::cacheControl($t), $body);
+            }
+        }
+        if (!$this->aliasPages) {
+            return $out;
+        }
+        foreach ($this->redirects->all() as $r) {
+            $from = $r['from_path'];
+            $t = Fallbacks::aliasTarget($from);
+            if ($t === null) {
+                $this->warnings[] = "Redirect $from cannot be written as an alias page (its path is not a plain file path).";
+            } elseif (isset($taken[$t]) || $this->redirects->shadowedByLivePage($from)) {
+                $this->warnings[] = "Redirect $from has no alias page: a live page or file already uses that path.";
+            } else {
+                $out[] = new File($t, Delivery::contentType($t), Delivery::SHORT, Fallbacks::aliasHtml($r['to_path']));
+            }
+        }
         return $out;
     }
 
