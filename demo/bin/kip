@@ -121,7 +121,36 @@ switch ($argv[1] ?? '') {
         }
         exit(0);
 
+    case 'cms:gsc:fetch':
+        // php bin/kip cms:gsc:fetch [--date=YYYY-MM-DD]
+        $date = null;
+        foreach (array_slice($argv, 2) as $a) {
+            if (str_starts_with($a, '--date=')) {
+                $date = substr($a, 7);
+            } else {
+                fwrite(STDERR, "Usage: php bin/kip cms:gsc:fetch [--date=YYYY-MM-DD]\n");
+                exit(2);
+            }
+        }
+        $pdo = Kip\Cms\ContentDb::open(substr((string) $config['db']['dsn'], strlen('sqlite:')));
+        Kip\Cms\ContentDb::migrate($pdo);
+        $gsc = Kip\Cms\Gsc::fromConfig($pdo, $config);
+        try {
+            $done = $gsc->fetch($date);
+        } catch (Kip\Cms\GscException $e) {
+            fwrite(STDERR, 'Search Console import failed: ' . $e->getMessage() . "\n");
+            exit(1);
+        }
+        foreach ($done as $d => $n) {
+            fwrite(STDOUT, sprintf("%s: %d pages, %d queries stored.\n", $d, $n['pages'], $n['queries']));
+        }
+        exit(0);
+
+    case 'schedule:run':
+        // From a once-a-minute system cron entry. Exits non-zero when any due job failed.
+        exit((new Kip\Cron\Scheduler((string) $config['app_dir'], __FILE__))->runDue(new DateTimeImmutable()));
+
     default:
-        fwrite(STDERR, "Usage: php bin/kip cms:reindex | cms:tick | cms:redirect | user:create\n");
+        fwrite(STDERR, "Usage: php bin/kip cms:reindex | cms:tick | cms:redirect | cms:gsc:fetch | schedule:run | user:create\n");
         exit(2);
 }

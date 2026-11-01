@@ -11,3 +11,4 @@ demo/data/
 demo/vendor/
 .kip-*.lock
 demo/public/media/
+demo/app/schedule.lock

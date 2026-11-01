@@ -9,6 +9,7 @@ use Kip\Cms\Admin\Controllers\ContentController;
 use Kip\Cms\Admin\Controllers\DashboardController;
 use Kip\Cms\Admin\Controllers\MediaController;
 use Kip\Cms\Admin\Controllers\MembersController;
+use Kip\Cms\Admin\Controllers\PerformanceController;
 use Kip\Cms\Admin\Controllers\PostsController;
 use Kip\Cms\Admin\Controllers\SettingsController;
 
@@ -33,6 +34,7 @@ final class Routes
         '/admin/cms/media',
         '/admin/cms/members',
         '/admin/cms/members/export',
+        '/admin/cms/performance',
     ];
     /** Concrete POST paths, used by tests that sweep every form target. */
     public const POST = [
@@ -91,5 +93,6 @@ final class Routes
         $app->route('/admin/cms/media/alt', MediaController::class, 'alt');
         $app->route('/admin/cms/members', MembersController::class, 'index');
         $app->route('/admin/cms/members/export', MembersController::class, 'export');
+        $app->route('/admin/cms/performance', PerformanceController::class, 'index');
     }
 }

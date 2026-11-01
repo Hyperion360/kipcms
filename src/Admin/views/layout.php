@@ -89,6 +89,7 @@ tbody tr:last-child td{border-bottom:0}
       <?= $link('content', '/admin/cms/content', 'Pages and docs') ?>
       <?= $link('media', '/admin/cms/media', 'Media') ?>
       <?= $link('authors', '/admin/cms/authors', 'Authors') ?>
+      <?= $link('performance', '/admin/cms/performance', 'Performance') ?>
       <?= $link('members', '/admin/cms/members', 'Members') ?>
       <?= $link('settings', '/admin/cms/settings', 'Settings') ?>
       <a class="kip-nav-link" href="/" target="_blank" rel="noopener">View site</a>

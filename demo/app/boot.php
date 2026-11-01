@@ -19,6 +19,7 @@ use Kip\Cms\ContentDb;
 use Kip\Cms\Indexer;
 use Kip\Cms\Media;
 use Kip\Cms\Members;
+use Kip\Cms\Performance;
 use Kip\Cms\Redirects;
 use Kip\Cms\Revisions;
 use Kip\Cms\Settings;
@@ -60,6 +61,7 @@ return static function (array $config, ?Session $session = null): App {
     ));
     $app->container->instance(Analytics::class, new Analytics($pdo));
     $app->container->instance(Members::class, new Members($pdo));
+    $app->container->instance(Performance::class, new Performance($pdo));
     $app->container->instance(Redirects::class, new Redirects($pdo, $purger));
     $app->container->instance(Saver::class, new Saver($pdo, new Indexer($pdo, $content), $purger, $revisions, $settings, $content));
 

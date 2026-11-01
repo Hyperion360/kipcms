@@ -1,0 +1,6 @@
+[
+  {"url": "https://example.test/blog/alpha", "clicks": 10, "impressions": 100, "ctr": 0.1, "position": 4.0},
+  {"url": "https://example.test/blog/alpha/", "clicks": 5, "impressions": 100, "ctr": 0.05, "position": 8.0},
+  {"url": "https://example.test/about?utm=x", "clicks": 3, "impressions": 30, "ctr": 0.1, "position": 2.0},
+  {"url": "https://elsewhere.test/blog/alpha", "clicks": 99, "impressions": 99, "ctr": 1.0, "position": 1.0}
+]
