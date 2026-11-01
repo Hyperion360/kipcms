@@ -87,6 +87,42 @@ final class CliTest extends TestCase
         self::assertSame([], $m->validate(new \DateTimeImmutable('2026-11-01T00:00:00Z'))->collected());
     }
 
+    public function testNewScaffoldsADraftThatLoadsAndIndexesAsADraft(): void
+    {
+        $this->cleanSite();
+        [$code, $out] = $this->kip('cms:new post my-idea');
+        self::assertSame(0, $code, $out);
+        $rel = 'posts/' . gmdate('Y-m-d') . '-my-idea.md';
+        self::assertStringContainsString($rel, $out);
+        $doc = \Kip\Cms\Document::load($this->fx->content . '/' . $rel);
+        self::assertSame('draft', $doc->meta['status']);
+        self::assertSame('my-idea', $doc->meta['slug']);
+        self::assertStringContainsString('stagger published_at', (string) file_get_contents($this->fx->content . '/' . $rel));
+        [$code, $out] = $this->kip('cms:reindex');
+        self::assertSame(0, $code, $out);
+        self::assertStringNotContainsString('validation', $out);
+        self::assertSame(404, (new TestClient($this->fx->app()))->get('/blog/my-idea')->status);
+
+        [$code, $out] = $this->kip('cms:new post my-idea');
+        self::assertSame(1, $code);
+        self::assertStringContainsString('already exists', $out);
+    }
+
+    public function testNewDocsNeedsASectionAndRejectsBadInput(): void
+    {
+        $this->cleanSite();
+        [$code] = $this->kip('cms:new docs setup');
+        self::assertSame(2, $code);
+        [$code] = $this->kip('cms:new post Bad_Slug');
+        self::assertSame(2, $code);
+        [$code] = $this->kip('cms:new page admin');
+        self::assertSame(2, $code);
+        [$code, $out] = $this->kip('cms:new docs setup --section=guide');
+        self::assertSame(0, $code, $out);
+        $doc = \Kip\Cms\Document::load($this->fx->content . '/docs/guide/setup.md');
+        self::assertSame(['section' => 'guide', 'order' => 1], $doc->meta['docs']);
+    }
+
     public function testTickCommandPicksUpEditsAndPurges(): void
     {
         $this->kip('cms:reindex');

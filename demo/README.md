@@ -1,5 +1,43 @@
 # Demo site notes
 
+## Host requirements
+
+KipCMS needs PHP 8.3 or newer with `pdo_sqlite`, and a SQLite build that includes the FTS5 full-text search module. Most current PHP 8 builds have it, but shared hosts link varying builds, so the indexer checks before it builds anything. Without FTS5, `php bin/kip cms:reindex` and the first page load stop with:
+
+    KIP_E_FTS5_MISSING: this PHP/SQLite build has no FTS5 full-text search module (...). Ask your host to enable SQLite FTS5 (most current PHP 8 builds have it; on a VPS use a PHP package built with a recent libsqlite3), or switch to a host that does. KipCMS cannot build its search index without it.
+
+Check a host in one line: `php -r '(new PDO("sqlite::memory:"))->exec("CREATE VIRTUAL TABLE t USING fts5(a)");'` prints nothing when FTS5 is there.
+
+## Seed content
+
+`content/` is a small site that passes the publish gate with zero problems: three posts, two pages, a four-page docs section, one author and settings with a `base_url`. One post is scheduled for 2031-01-01. A scheduled post fails the gate once its date is in the past, so the date sits years out; move it when you fork the demo. `tests/DemoSmokeTest.php` runs the whole tree through the kernel and fails if any file stops validating.
+
+Start a new file with `php bin/kip cms:new <post|page|docs> <slug>` (docs pages also take `--section=name`). It writes a draft with every optional key as a comment, and refuses to overwrite an existing file.
+
+## One thousand posts, manual performance check
+
+This is a manual check, not part of the test suite. It builds a thousand-post tree in a temporary directory, so nothing is committed.
+
+1. Generate the tree: one author file, a `settings.json` with `base_url` set to `http://127.0.0.1:8080`, and a thousand posts in `posts/`, each published, with a summary and two tags.
+2. Point the CLI at it with `KIP_DATA_DIR` and `KIP_CONTENT_DIR`, and time `php bin/kip cms:reindex` from an empty data directory.
+3. Serve it with `php -S 127.0.0.1:8080 -t public` using the same environment, then request each page twice with `curl` and read the `X-Kip-Cache` header (MISS, then HIT).
+4. Add one post file, run `php bin/kip cms:tick`, and request the home page, the new post, its tag page and an old post again.
+5. Run `ab -n 500 -c 1` against one cached post and the home page.
+
+Measured on 2026-11-01, on an Apple M3 Max laptop with 64 GB of RAM and a local SSD, PHP 8.4.8, with PHP's built-in single-threaded server (one worker, no opcache tuning, no web server in front):
+
+| Step | Result |
+|---|---|
+| `cms:reindex`, 1,001 files, empty database | 0.47 s and 0.44 s (two runs) |
+| First request after the reindex (home page, MISS) | 44 ms |
+| Later cold renders (a post, a tag page, `/blog`, a search) | 4 to 6 ms each |
+| Cached response (HIT) | 3 to 5 ms |
+| `cms:tick` after adding one post | 0.09 s, one changed file scanned, cache purged |
+| First requests after that tick (home, new post, tag, old post) | 4 to 5 ms each (MISS), then HIT |
+| `ab -n 500 -c 1`, cached post and home page | about 365 and 377 requests per second |
+
+Read these as a floor on a fast machine, not a promise for yours. A shared host with a slower disk and a warm opcache will differ in both directions. The 44 ms first request is slower than the rest because it also pays the once-a-minute tick, which checks every content file's modification time. After a publish, the next visitor to each affected page pays a cold render and everyone after gets the cached copy. Run the five steps on your own host before you rely on any of this.
+
 ## Search Console import
 
 The nightly import pulls page and query numbers from Google Search Console into the local database and feeds the admin screen at `/admin/cms/performance`. It is optional and costs nothing: a Search Console property and a service account are free.

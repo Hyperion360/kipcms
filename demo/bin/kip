@@ -213,11 +213,40 @@ switch ($argv[1] ?? '') {
         fwrite(STDOUT, sprintf("Built %d files into %s: %d written, %d unchanged.\n", $report->total(), $where, count($report->written), $report->skipped));
         exit(0);
 
+    case 'cms:new':
+        // php bin/kip cms:new <post|page|docs> <slug> [--section=NAME]
+        $usage = "Usage: php bin/kip cms:new <post|page|docs> <slug> [--section=NAME]   (--section is required for docs)\n";
+        $flags = [];
+        $args = [];
+        foreach (array_slice($argv, 2) as $a) {
+            if (str_starts_with($a, '--')) {
+                [$k, $v] = array_pad(explode('=', substr($a, 2), 2), 2, '');
+                $flags[$k] = $v;
+            } else {
+                $args[] = $a;
+            }
+        }
+        if (count($args) !== 2 || array_diff_key($flags, ['section' => 1]) !== []) {
+            fwrite(STDERR, $usage);
+            exit(2);
+        }
+        try {
+            $created = Kip\Cms\Skeleton::create((string) $config['content_dir'], $args[0], $args[1], $flags['section'] ?? '');
+        } catch (InvalidArgumentException $e) {
+            fwrite(STDERR, $e->getMessage() . "\n" . $usage);
+            exit(2);
+        } catch (RuntimeException $e) {
+            fwrite(STDERR, $e->getMessage() . "\n");
+            exit(1);
+        }
+        fwrite(STDOUT, "Created {$config['content_dir']}/$created as a draft. Edit it, then run: php bin/kip cms:reindex\n");
+        exit(0);
+
     case 'schedule:run':
         // From a once-a-minute system cron entry. Exits non-zero when any due job failed.
         exit((new Kip\Cron\Scheduler((string) $config['app_dir'], __FILE__))->runDue(new DateTimeImmutable()));
 
     default:
-        fwrite(STDERR, "Usage: php bin/kip cms:reindex | cms:tick | cms:redirect | cms:gsc:fetch | cms:build | schedule:run | user:create\n");
+        fwrite(STDERR, "Usage: php bin/kip cms:new | cms:reindex | cms:tick | cms:redirect | cms:gsc:fetch | cms:build | schedule:run | user:create\n");
         exit(2);
 }
