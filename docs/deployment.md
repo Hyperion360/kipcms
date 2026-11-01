@@ -69,7 +69,6 @@ Pull the new code, run `composer install`, and run `php bin/kip cms:reindex`. Th
 
 ## Known Limits
 
-- Redirects from addresses that contain a dot or a capital letter cannot fire. The framework router answers 404 before the redirect lookup, and the redirect command prints a note when you try.
 - Each public page is built from one database query.
 - The tick runs about once a minute.
 - The Search Console import needs the owner's own credentials and has been tested against recorded responses, not a live account.

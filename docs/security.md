@@ -30,5 +30,4 @@ A stored redirect can target a path with a query or fragment (`/new?utm_source=o
 
 - **PATCH and OPTIONS on admin addresses.** The framework router knows four verbs (GET, POST, PUT, DELETE), so a PATCH or OPTIONS request to a real admin address gets the router's 405 with an `Allow` header, while the same verb to an unknown address gets a different `Allow` value. A stranger can use that difference to learn that an admin address exists. It reveals the address only, never content. If that matters to you, drop PATCH and OPTIONS for `/admin` at the web server.
 - **Cache clearing for a CDN.** KipCMS clears its own page cache on a write. A CDN in front needs the `X-Kip-Cache-Invalidate` header or a purge of its own. See `docs/deployment.md`.
-- **Redirects from dotted or capitalised addresses** cannot fire, because the framework router answers 404 before the redirect lookup.
 - **Backups.** `php bin/kip cms:backup` writes private archives but does not copy them off the machine. See `docs/backup.md`.

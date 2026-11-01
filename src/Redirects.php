@@ -68,14 +68,18 @@ final class Redirects
     }
 
     /**
-     * Whether the router can deliver a request for this path to the app at all. The framework
-     * answers its own plain 404 for any other spelling (a dot, a capital letter) before a
-     * controller runs, so a redirect stored for one can never fire. Mirrors Kip\Routing\Router::PATH.
+     * The app's not-found hook: a stored redirect for a request no route matched. Reads only
+     * (GET and HEAD), one indexed lookup, one hop. Null falls through to the standard 404.
+     * This is how a dotted or capitalised legacy path (/old.html, /About) redirects, since the
+     * router never hands those to a controller.
      */
-    public static function reachable(string $path): bool
+    public function response(\Kip\Http\Request $request): ?\Kip\Http\Response
     {
-        $p = self::normalize($path);
-        return $p !== null && preg_match(\Kip\Routing\Router::PATH, $p) === 1;
+        if (!in_array($request->method, ['GET', 'HEAD'], true)) {
+            return null;
+        }
+        $hit = $this->lookup($request->path);
+        return $hit === null ? null : \Kip\Http\Response::redirect($hit['to'], $hit['status']);
     }
 
     /** @return array{to: string, status: int}|null */
@@ -189,11 +193,11 @@ final class Redirects
      * Applies lines of "from<whitespace>to" (blank lines and # comments are skipped), one
      * purge at the end. A bad line is reported and skipped; the rest still apply.
      *
-     * @return array{applied: list<string>, unchanged: int, errors: list<string>, shadowed: list<string>, unreachable: list<string>}
+     * @return array{applied: list<string>, unchanged: int, errors: list<string>, shadowed: list<string>}
      */
     public function bulk(string $text, int $status = 301, string $reason = ''): array
     {
-        $out = ['applied' => [], 'unchanged' => 0, 'errors' => [], 'shadowed' => [], 'unreachable' => []];
+        $out = ['applied' => [], 'unchanged' => 0, 'errors' => [], 'shadowed' => []];
         $this->batch++;
         try {
             foreach (preg_split('/\R/', $text) ?: [] as $i => $line) {
@@ -211,9 +215,6 @@ final class Redirects
                         $out['applied'][] = $fields[0] . ' -> ' . $fields[1];
                         if ($this->shadowedByLivePage($fields[0])) {
                             $out['shadowed'][] = $fields[0];
-                        }
-                        if (!self::reachable($fields[0])) {
-                            $out['unreachable'][] = $fields[0];
                         }
                     } else {
                         $out['unchanged']++;

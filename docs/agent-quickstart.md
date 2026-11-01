@@ -77,7 +77,6 @@ Published pages appear in the sitemap and the feed at `/rss.xml`. Drafts, schedu
 
 ## Limits to Know
 
-- Redirects from addresses with a dot or a capital letter need a hook in the framework router and will not fire.
 - Each public page is built from one database query.
 - The tick runs about once a minute, and only when something asks for a page, so a scheduled post can go live late on a quiet site. A cron line running `cms:tick` every minute fixes that.
 - The Search Console import needs the site owner's own credentials. See `demo/README.md`.

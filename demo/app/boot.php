@@ -65,7 +65,10 @@ return static function (array $config, ?Session $session = null): App {
     $app->container->instance(Analytics::class, new Analytics($pdo, null, (int) ($caps['events_per_day'] ?? Analytics::DEFAULT_DAILY_CAP)));
     $app->container->instance(Members::class, new Members($pdo, null, (int) ($caps['members_per_day'] ?? Members::DEFAULT_DAILY_CAP)));
     $app->container->instance(Performance::class, new Performance($pdo));
-    $app->container->instance(Redirects::class, new Redirects($pdo, $purger));
+    $redirects = new Redirects($pdo, $purger);
+    $app->container->instance(Redirects::class, $redirects);
+    // Paths the router never matches (/old.html, /About) get their redirect lookup here; a miss stays the plain 404.
+    $app->notFound($redirects->response(...));
     $app->container->instance(Saver::class, new Saver($pdo, new Indexer($pdo, $content), $purger, $revisions, $settings, $content));
 
     // Narrow patterns first, the catch-all page slug last.

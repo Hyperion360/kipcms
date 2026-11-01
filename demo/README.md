@@ -56,7 +56,7 @@ When a page keeps appearing under Decliners and has no reason to exist, remove o
 
     php bin/kip cms:redirect /old-address /new-address --reason=kill-signal
 
-Redirects are permanent (301) by default and the page cache is cleared for you.
+Redirects are permanent (301) by default and the page cache is cleared for you. They work for old addresses with a dot or a capital letter too, such as `/old.html` or `/About`, and only for GET and HEAD requests.
 
 ## Static export
 
