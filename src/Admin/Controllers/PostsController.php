@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Kip\Cms\Admin\Controllers;
 
+use Kip\Cms\Admin\ConflictException;
 use Kip\Cms\Admin\PostForm;
 use Kip\Cms\Admin\Gate;
 use Kip\Cms\Admin\Saver;
@@ -123,7 +124,15 @@ final class PostsController
         return $this->persist($file, publish: true);
     }
 
-    private function persist(string $file, bool $publish): Response
+    /** Saves what the person reviewed on the conflict screen over the newer file. */
+    #[Get]
+    #[Post]
+    public function overwrite(string $file): Response
+    {
+        return $this->persist($file, publish: $this->request->postStr('intent') === 'publish', overwrite: true);
+    }
+
+    private function persist(string $file, bool $publish, bool $overwrite = false): Response
     {
         if ($deny = $this->gate->guard('POST')) {
             return $deny;
@@ -154,7 +163,12 @@ final class PostsController
             return $this->editor($file, $candidate, $current, $report, 422, $this->request->postStr('original_title'));
         }
 
-        $this->saver->write($rel, $candidate, $this->gate->email(), $publish ? 'publish' : 'save');
+        $expected = $this->request->postStr('file_hash');
+        try {
+            $this->saver->write($rel, $candidate, $this->gate->email(), $overwrite ? 'overwrite' : ($publish ? 'publish' : 'save'), $expected !== '' ? $expected : $current->hash());
+        } catch (ConflictException $c) {
+            return $this->conflict($file, $candidate, $c, $publish);
+        }
         return Response::redirect("/admin/cms/posts/edit/$file?done=" . ($publish ? 'published' : 'saved'));
     }
 
@@ -176,6 +190,24 @@ final class PostsController
         return $meta;
     }
 
+    private function conflict(string $file, Document $mine, ConflictException $c, bool $publish): Response
+    {
+        try {
+            $theirs = Document::fromString($c->currentRaw, "posts/$file.md");
+        } catch (\Kip\Cms\FrontmatterException) {
+            $theirs = new Document(['title' => '(the newer file cannot be read as a post)'], $c->currentRaw);
+        }
+        return $this->screen->render('posts/conflict', 'Edit conflict', [
+            'nav' => 'posts',
+            'stem' => $file,
+            'mine' => $mine,
+            'theirs' => $theirs,
+            'theirHash' => $c->currentHash(),
+            'originalTitle' => $this->request->postStr('original_title'),
+            'publish' => $publish,
+        ], 409);
+    }
+
     private function editor(string $file, Document $shown, Document $onDisk, ?ValidationReport $report, int $status = 200, ?string $originalTitle = null): Response
     {
         $authors = $this->db->all('SELECT id, name FROM authors ORDER BY name, id');
@@ -190,6 +222,7 @@ final class PostsController
             'author' => is_string($author) ? $author : '',
             'authors' => $authors,
             'tags' => is_array($tags) ? implode(', ', array_map('strval', $tags)) : '',
+            'fileHash' => $onDisk->hash(),
             'originalTitle' => $originalTitle ?? (string) ($onDisk->meta['title'] ?? ''),
             'report' => $report,
             'notice' => $this->notice(),

@@ -73,17 +73,29 @@ final class Saver
         return $this->exists($rel) ? Document::load($this->root . '/' . $rel, $rel) : null;
     }
 
-    /** Runs the ordered steps above. $reason is one of Revisions::REASONS. */
-    public function write(string $rel, Document $doc, string $by, string $reason): Saved
+    /**
+     * Runs the ordered steps above. $reason is one of Revisions::REASONS.
+     *
+     * $expectedHash is the file hash the editor was opened on. It is compared with the bytes on
+     * disk inside the save lock, so a check-then-write race is impossible: if they differ the
+     * save throws ConflictException and nothing is touched. An edit that already matches disk
+     * (a double click) is a no-op, never a conflict. The overwrite path passes the hash the
+     * person just reviewed on the conflict screen; the replaced bytes are snapshotted as usual,
+     * so both versions stay in history and the earlier writer can be recovered.
+     */
+    public function write(string $rel, Document $doc, string $by, string $reason, ?string $expectedHash = null): Saved
     {
         if (preg_match(self::REL, $rel) !== 1) {
             throw new \InvalidArgumentException("not an editable content path: $rel");
         }
         $abs = $this->root . '/' . $rel;
-        return $this->locked(function () use ($rel, $abs, $doc, $by, $reason): Saved {
+        return $this->locked(function () use ($rel, $abs, $doc, $by, $reason, $expectedHash): Saved {
             $prev = is_file($abs) ? (string) file_get_contents($abs) : null;
             if ($prev !== null && $prev === $doc->render()) {
                 return new Saved(false, hash('sha256', $prev));
+            }
+            if ($expectedHash !== null && $prev !== null && !hash_equals(hash('sha256', $prev), $expectedHash)) {
+                throw new ConflictException($rel, $prev);
             }
             if ($prev !== null) {
                 $doc = $this->withRenameAlias($rel, $prev, $doc);

@@ -27,6 +27,7 @@ $publishedAt = is_string($meta['published_at'] ?? null) ? $meta['published_at'] 
 <?php endif; ?>
 <form class="kip-form" method="post" action="/admin/cms/posts/save/<?= $this->e($stem) ?>">
   <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
+  <input type="hidden" name="file_hash" value="<?= $this->e($fileHash) ?>">
   <input type="hidden" name="original_title" value="<?= $this->e($originalTitle) ?>">
   <label class="kip-field">Title
     <input type="text" name="title" maxlength="400" value="<?= $this->e($meta['title'] ?? '') ?>">
