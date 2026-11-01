@@ -1,0 +1,353 @@
+<?php
+declare(strict_types=1);
+
+namespace Kip\Cms;
+
+use Kip\App;
+use Kip\Cms\Export\BuildException;
+use Kip\Cms\Export\BuildReport;
+use Kip\Cms\Export\Delivery;
+use Kip\Cms\Export\Destination;
+use Kip\Cms\Export\File;
+use Kip\Cms\Export\Page;
+use Kip\Http\Request;
+use Kip\Session;
+
+/**
+ * Static export. Three phases, never interleaved: enumerate (decide every route and its file,
+ * and refuse duplicates before anything renders), render (run each route through the same kernel
+ * the dynamic site uses and capture the bytes), publish (hand the files to a destination, which
+ * skips what it already holds). targetPath() is the only place a route becomes a file path.
+ *
+ * The parity contract: each exported HTML file is byte-identical to what the dynamic route
+ * answers for the same content state. The one deliberate difference is the origin option, which
+ * points the form actions that need PHP at the PHP origin.
+ */
+final class Exporter
+{
+    public const FORMAT_HTML = 'html';
+    public const FORMAT_FILE = 'file';
+    public const FORMAT_STATUS = 'status';
+
+    /** Files the exporter generates itself rather than rendering through the kernel. */
+    private const GENERATED = ['search-index.json', '_redirects', '_headers'];
+    private const ORIGIN_ACTIONS = ['/members/join', '/search', '/docs/search'];
+    private const TEXT_LIMIT = 1000;
+
+    /** @var \Closure(string, array<string, string>): array{status: int, body: string} */
+    private readonly \Closure $render;
+    private readonly string $origin;
+    /** @var list<string> */
+    private array $warnings = [];
+
+    /**
+     * @param \Closure(string, array<string, string>): array{status: int, body: string} $render one GET through the kernel
+     * @param string $origin the PHP origin (https://origin.example.com) that members and search forms post to; '' leaves them relative
+     * @param string $assetsDir a public directory whose files ship beside the pages; '' ships none
+     */
+    public function __construct(
+        private readonly \PDO $db,
+        private readonly Redirects $redirects,
+        \Closure $render,
+        string $origin = '',
+        private readonly string $assetsDir = '',
+    ) {
+        $this->render = $render;
+        $origin = rtrim($origin, '/');
+        if ($origin !== '' && preg_match('#^https?://[^/\s]+$#', $origin) !== 1) {
+            throw new BuildException("KIP_E_BUILD_ORIGIN: the origin '$origin' must be a scheme and host with no path, such as https://origin.example.com.");
+        }
+        $this->origin = $origin;
+    }
+
+    /** The renderer for a booted app: one GET in-process, no HTTP loop. */
+    public static function kernelRenderer(App $app): \Closure
+    {
+        return static function (string $path, array $query) use ($app): array {
+            $store = [];
+            $r = $app->handle(new Request('GET', $path, $query, [], [], '127.0.0.1'), new Session($store));
+            $app->runDeferred();
+            return ['status' => $r->status, 'body' => $r->body];
+        };
+    }
+
+    /**
+     * The file a page lands in, relative to the output root. Pure.
+     * html: pretty URLs as a directory index, with listing page N under page/N.
+     * file: the path itself (sitemap.xml). status: a flat NAME.html (404.html), never a directory.
+     */
+    public static function targetPath(Page $page): string
+    {
+        $segments = $page->urlPath === '/' ? [] : explode('/', substr($page->urlPath, 1));
+        foreach ($segments as $s) {
+            if ($s === '' || $s === '.' || $s === '..' || preg_match('#[\\\\\x00-\x1f]#', $s) === 1) {
+                throw new BuildException("KIP_E_BUILD_PATH: '{$page->urlPath}' is not a path that can be written as a file.");
+            }
+        }
+        return match ($page->format) {
+            self::FORMAT_HTML => implode('/', [...$segments, ...($page->number() > 1 ? ['page', (string) $page->number()] : []), 'index.html']),
+            self::FORMAT_FILE => implode('/', $segments),
+            self::FORMAT_STATUS => implode('/', $segments) . '.html',
+            default => throw new BuildException("KIP_E_BUILD_FORMAT: unknown output format '{$page->format}'."),
+        };
+    }
+
+    /**
+     * Phase one: every route to render, in a fixed order. Duplicate targets are an error.
+     *
+     * @return list<Page>
+     * @throws BuildException when two routes would write the same file
+     */
+    public function enumerate(): array
+    {
+        $pages = [];
+        $listing = function (string $path, int $count) use (&$pages): void {
+            $last = max(1, (int) ceil($count / Query::PER_PAGE));
+            for ($n = 1; $n <= $last; $n++) {
+                $pages[] = new Page($path, self::FORMAT_HTML, $n > 1 ? ['page' => (string) $n] : []);
+            }
+        };
+        $posts = (int) $this->scalar("SELECT COUNT(*) FROM content_index WHERE type = 'post' AND status = 'published'");
+        $listing('/', $posts);
+        $listing('/blog', $posts);
+        foreach ($this->rows("SELECT slug FROM content_index WHERE type = 'post' AND status = 'published' ORDER BY slug") as $r) {
+            $pages[] = new Page('/blog/' . $r['slug'], self::FORMAT_HTML);
+        }
+        foreach ($this->rows("SELECT slug FROM content_index WHERE type = 'page' AND status = 'published' ORDER BY slug") as $r) {
+            $pages[] = new Page('/' . $r['slug'], self::FORMAT_HTML);
+        }
+        $pages[] = new Page('/docs', self::FORMAT_HTML);
+        foreach ($this->rows("SELECT docs_section, slug FROM content_index WHERE type = 'docs' AND status = 'published' ORDER BY docs_section, slug") as $r) {
+            $pages[] = new Page('/docs/' . $r['docs_section'] . '/' . $r['slug'], self::FORMAT_HTML);
+        }
+        $pages[] = new Page('/docs/search', self::FORMAT_HTML);
+        $pages[] = new Page('/search', self::FORMAT_HTML);
+        $tags = $this->rows("SELECT t.tag, COUNT(*) AS n FROM content_tags t CROSS JOIN content_index ci ON ci.path = t.path
+                              WHERE ci.type = 'post' AND ci.status = 'published' GROUP BY t.tag ORDER BY t.tag");
+        foreach ($tags as $r) {
+            $listing('/tag/' . $r['tag'], (int) $r['n']);
+        }
+        $authors = $this->rows("SELECT a.id, (SELECT COUNT(*) FROM content_index c WHERE c.author = a.id AND c.type = 'post' AND c.status = 'published') AS n
+                                  FROM authors a ORDER BY a.id");
+        foreach ($authors as $r) {
+            $listing('/author/' . $r['id'], (int) $r['n']);
+        }
+        foreach (['/sitemap.xml', '/rss.xml', '/robots.txt'] as $fixed) {
+            $pages[] = new Page($fixed, self::FORMAT_FILE);
+        }
+        $pages[] = new Page('/404', self::FORMAT_STATUS, [], 404, $this->missingPath());
+        $this->assertNoDuplicates($pages);
+        return $pages;
+    }
+
+    /**
+     * Fails when two routes, or a route and a generated file, share a target. Runs before any render.
+     *
+     * @param list<Page> $pages
+     */
+    public function assertNoDuplicates(array $pages): void
+    {
+        $seen = array_fill_keys(self::GENERATED, 'generated file');
+        $clashes = [];
+        foreach ($pages as $p) {
+            $t = self::targetPath($p);
+            $label = $p->urlPath . ($p->number() > 1 ? '?page=' . $p->number() : '');
+            if (isset($seen[$t])) {
+                $clashes[] = "$t ({$seen[$t]} and $label)";
+            } else {
+                $seen[$t] = $label;
+            }
+        }
+        if ($clashes !== []) {
+            throw new BuildException("KIP_E_BUILD_DUPLICATE: two routes would write the same file, so nothing was rendered. Rename or remove one: " . implode('; ', $clashes) . '.');
+        }
+    }
+
+    /**
+     * Phase two: render every page and build the generated files. Nothing is written yet.
+     *
+     * Anything skipped or shadowed is kept for the report.
+     *
+     * @param list<Page> $pages
+     * @return list<File> sorted by target
+     * @throws BuildException when a route fails with anything but "not found"
+     */
+    public function render(array $pages): array
+    {
+        $this->warnings = [];
+        $files = [];
+        foreach ($pages as $p) {
+            $r = ($this->render)($p->request(), $p->query);
+            if ($r['status'] !== $p->expect) {
+                if ($r['status'] === 404 && $p->expect === 200) {
+                    $this->warnings[] = $p->urlPath . ' answers 404 in the dynamic site too (the router does not serve it, or base_url is unset for a sitemap or feed), so it is not exported.';
+                    continue;
+                }
+                throw new BuildException(sprintf('KIP_E_BUILD_RENDER: %s answered %d, expected %d.', $p->urlPath, $r['status'], $p->expect));
+            }
+            $t = self::targetPath($p);
+            $body = $p->format === self::FORMAT_FILE ? $r['body'] : $this->pointFormsAtOrigin($r['body']);
+            $files[$t] = new File($t, Delivery::contentType($t), Delivery::cacheControl($t), $body);
+        }
+        foreach ($this->generated() as $f) {
+            $files[$f->target] = $f;
+        }
+        foreach ($this->assets() as $f) {
+            if (isset($files[$f->target]) && $f->target !== '_redirects' && $f->target !== '_headers') {
+                $this->warnings[] = "{$f->target} exists as a static asset and as a generated route; the asset wins.";
+            }
+            $files[$f->target] = $f;
+        }
+        ksort($files, SORT_STRING);
+        return array_values($files);
+    }
+
+    /**
+     * Phase three: send every file to the destination.
+     *
+     * @param list<File> $files
+     */
+    public function publish(array $files, Destination $to): BuildReport
+    {
+        $written = [];
+        $skipped = 0;
+        foreach ($files as $f) {
+            if ($to->put($f)) {
+                $written[] = $f->target;
+            } else {
+                $skipped++;
+            }
+        }
+        return new BuildReport($written, $skipped, $this->warnings);
+    }
+
+    public function build(Destination $to): BuildReport
+    {
+        $pages = $this->enumerate();
+        return $this->publish($this->render($pages), $to);
+    }
+
+    /** The _redirects text: one "from to status" line per stored redirect, minus rows a live page shadows. */
+    public function redirectsFile(): string
+    {
+        $lines = [];
+        foreach ($this->redirects->all() as $r) {
+            if ($this->redirects->shadowedByLivePage($r['from_path'])) {
+                $this->warnings[] = "Redirect {$r['from_path']} is shadowed by a live page, so it is left out of _redirects.";
+                continue;
+            }
+            $lines[] = $r['from_path'] . ' ' . $r['to_path'] . ' ' . $r['status'];
+        }
+        return $lines === [] ? '' : implode("\n", $lines) . "\n";
+    }
+
+    /** The _headers text: nosniff everywhere, and immutable caching for each fingerprinted asset. */
+    public function headersFile(): string
+    {
+        $out = "/*\n  X-Content-Type-Options: nosniff\n";
+        foreach ($this->assets() as $f) {
+            if (Delivery::isHashed($f->target)) {
+                $out .= '/' . $f->target . "\n  Cache-Control: " . Delivery::IMMUTABLE . "\n";
+            }
+        }
+        return $out;
+    }
+
+    /** @return list<File> */
+    private function generated(): array
+    {
+        $index = json_encode(['v' => 1, 'docs' => $this->searchDocs()], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $out = [
+            new File('search-index.json', Delivery::contentType('search-index.json'), Delivery::cacheControl('search-index.json'), $index . "\n"),
+            new File('_redirects', Delivery::contentType('_redirects'), Delivery::SHORT, $this->redirectsFile()),
+            new File('_headers', Delivery::contentType('_headers'), Delivery::SHORT, $this->headersFile()),
+        ];
+        return $out;
+    }
+
+    /** @return list<array{u: string, t: string, s: string, k: string, x: string}> */
+    private function searchDocs(): array
+    {
+        $rows = $this->rows("SELECT ci.type, ci.slug, ci.docs_section, ci.title, ci.summary, h.html
+                               FROM content_index ci JOIN content_html h ON h.path = ci.path
+                              WHERE ci.type IN ('post', 'page', 'docs') AND ci.status = 'published' AND ci.noindex = 0
+                              ORDER BY ci.type, ci.docs_section, ci.slug");
+        $docs = [];
+        foreach ($rows as $r) {
+            $text = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $r['html']), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+            $docs[] = [
+                'u' => Redirects::urlFor((string) $r['type'], (string) $r['slug'], (string) $r['docs_section']),
+                't' => (string) $r['title'],
+                's' => (string) $r['summary'],
+                'k' => (string) $r['type'],
+                'x' => mb_substr($text, 0, self::TEXT_LIMIT),
+            ];
+        }
+        return $docs;
+    }
+
+    /** @return list<File> */
+    private function assets(): array
+    {
+        if ($this->assetsDir === '' || !is_dir($this->assetsDir)) {
+            return [];
+        }
+        $root = rtrim((string) realpath($this->assetsDir), '/');
+        $files = [];
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $info) {
+            if (!$info instanceof \SplFileInfo || !$info->isFile()) {
+                continue;
+            }
+            $rel = substr($info->getPathname(), strlen($root) + 1);
+            $parts = explode('/', $rel);
+            $hidden = array_filter($parts, static fn(string $p): bool => str_starts_with($p, '.')) !== [];
+            if ($hidden || strtolower($info->getExtension()) === 'php') {
+                continue;
+            }
+            $files[$rel] = new File($rel, Delivery::contentType($rel), Delivery::cacheControl($rel), null, $info->getPathname());
+        }
+        ksort($files, SORT_STRING);
+        return array_values($files);
+    }
+
+    private function pointFormsAtOrigin(string $html): string
+    {
+        if ($this->origin === '') {
+            return $html;
+        }
+        $pairs = [];
+        foreach (self::ORIGIN_ACTIONS as $a) {
+            $pairs['action="' . $a . '"'] = 'action="' . $this->origin . $a . '"';
+        }
+        return strtr($html, $pairs);
+    }
+
+    /** A path no page, redirect or route owns, so the kernel answers with its 404 page. */
+    private function missingPath(): string
+    {
+        for ($i = 0; ; $i++) {
+            $path = '/page-not-found' . ($i === 0 ? '' : "-$i");
+            $slug = substr($path, 1);
+            $taken = (int) $this->scalar('SELECT COUNT(*) FROM content_index WHERE slug = ' . $this->db->quote($slug)) > 0
+                || $this->redirects->lookup($path) !== null;
+            if (!$taken) {
+                return $path;
+            }
+        }
+    }
+
+    private function scalar(string $sql): mixed
+    {
+        $st = $this->db->query($sql);
+        return $st === false ? null : $st->fetchColumn();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function rows(string $sql): array
+    {
+        $st = $this->db->query($sql);
+        /** @var list<array<string, mixed>> */
+        return $st === false ? [] : $st->fetchAll(\PDO::FETCH_ASSOC);
+    }
+}
