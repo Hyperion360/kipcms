@@ -150,4 +150,13 @@ final class PublicRenderTest extends TestCase
         $r = $this->http->get('/blog/alpha');
         self::assertStringContainsString('text/html', (string) ($r->headers['Content-Type'] ?? ''));
     }
+
+    public function testAuthorPagePastTheLastPageIs404LikeHomeAndTags(): void
+    {
+        self::assertSame(200, $this->http->get('/author/danilo')->status);
+        self::assertSame(200, $this->http->get('/author/quiet')->status, 'an author with no posts still has a page 1');
+        self::assertSame(404, $this->http->get('/author/danilo', ['page' => '9'])->status);
+        self::assertSame(404, $this->http->get('/', ['page' => '9'])->status);
+        self::assertSame(404, $this->http->get('/tag/cms', ['page' => '9'])->status);
+    }
 }

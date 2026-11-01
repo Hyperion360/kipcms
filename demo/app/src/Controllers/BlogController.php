@@ -60,7 +60,7 @@ final class BlogController
     {
         $page = Frame::page($this->request);
         $author = $this->query->author($id, $page);
-        if ($author === null) {
+        if ($author === null || ($page > 1 && $author['posts'] === [])) {
             return $this->notFound->respond();
         }
         return new Response($this->view->render('blog/author', $this->frame->with((string) $author['name'], [
