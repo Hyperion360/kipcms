@@ -10,15 +10,56 @@ final class DocsPolicyTest extends TestCase
 {
     private const COMPETITORS = '/\b(ghost|strapi|astro|hugo|starlight|wordpress|drupal|joomla|contentful|payload|storyblok|jekyll|eleventy|decap|statamic|grav|kirby|webflow|wix|squarespace)\b/i';
 
+    /**
+     * Shipped prose under $root: the top-level readme files, every Markdown file under docs/ at any
+     * depth (except docs/superpowers, which is working notes), and the seed site's own content.
+     *
+     * @return list<string> absolute paths
+     */
+    public static function collect(string $root): array
+    {
+        $files = [$root . '/README.md', $root . '/COMPARE.md', $root . '/llms.txt', $root . '/demo/README.md'];
+        foreach (['/docs', '/demo/content'] as $dir) {
+            if (!is_dir($root . $dir)) {
+                continue;
+            }
+            $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . $dir, \FilesystemIterator::SKIP_DOTS));
+            foreach ($it as $f) {
+                $path = str_replace('\\', '/', $f->getPathname());
+                if ($f->isFile() && str_ends_with($path, '.md') && !str_contains($path, '/docs/superpowers/')) {
+                    $files[] = $path;
+                }
+            }
+        }
+        sort($files, SORT_STRING);
+        return array_values(array_filter(array_unique($files), 'is_file'));
+    }
+
     /** @return list<string> absolute paths of every prose file the policy covers */
     private function prose(): array
     {
-        $root = dirname(__DIR__);
-        $files = [$root . '/README.md', $root . '/COMPARE.md', $root . '/llms.txt', $root . '/demo/README.md'];
-        foreach (glob($root . '/docs/*.md') ?: [] as $f) {
-            $files[] = $f;
+        return self::collect(dirname(__DIR__));
+    }
+
+    public function testTheCollectorRecursesIntoNestedFoldersButSkipsWorkingNotes(): void
+    {
+        $root = sys_get_temp_dir() . '/kip-prose-' . bin2hex(random_bytes(4));
+        foreach (['docs/guides/deep', 'docs/superpowers/plans', 'demo/content/docs'] as $d) {
+            mkdir($root . '/' . $d, 0777, true);
         }
-        return array_values(array_filter($files, 'is_file'));
+        foreach (['README.md', 'docs/top.md', 'docs/guides/deep/nested.md', 'docs/superpowers/plans/notes.md', 'demo/content/docs/page.md', 'docs/guides/skip.txt'] as $f) {
+            file_put_contents($root . '/' . $f, "x\n");
+        }
+        try {
+            $rel = array_map(static fn(string $p): string => substr($p, strlen($root) + 1), self::collect($root));
+            self::assertContains('docs/guides/deep/nested.md', $rel);
+            self::assertContains('docs/top.md', $rel);
+            self::assertContains('demo/content/docs/page.md', $rel);
+            self::assertNotContains('docs/superpowers/plans/notes.md', $rel);
+            self::assertNotContains('docs/guides/skip.txt', $rel);
+        } finally {
+            exec('rm -rf ' . escapeshellarg($root));
+        }
     }
 
     public function testTheProseSetIsComplete(): void
