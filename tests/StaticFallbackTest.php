@@ -97,4 +97,27 @@ final class StaticFallbackTest extends TestCase
         // Only the search page carries the script.
         self::assertStringNotContainsString('<script src=', $this->read('index.html'));
     }
+
+    public function testAnAliasNeverReplacesTheSearchScriptOrItsNote(): void
+    {
+        $pdo = $this->fx->pdo();
+        foreach (['/kip-search.js', '/search-without-javascript.html'] as $from) {
+            $pdo->exec("INSERT INTO redirects (from_path, to_path, status, reason, created_at) VALUES ('$from', '/blog/alpha', 301, 'x', '2026-01-01T00:00:00Z')");
+        }
+        $report = $this->exporter(aliases: true, search: true)->build(new LocalDestination($this->out));
+        self::assertStringContainsString('textContent', $this->read('kip-search.js'));
+        self::assertStringContainsString('<h1>Search Without JavaScript</h1>', $this->read('search-without-javascript.html'));
+        self::assertCount(2, array_filter($report->warnings, static fn(string $w): bool => str_contains($w, 'no alias page')));
+    }
+
+    public function testOnlyHtmlLastSegmentsAreWrittenAsBareAliasFiles(): void
+    {
+        self::assertSame('old.html', \Kip\Cms\Export\Fallbacks::aliasTarget('/old.html'));
+        self::assertSame('a/b.htm', \Kip\Cms\Export\Fallbacks::aliasTarget('/a/b.htm'));
+        self::assertSame('old.js/index.html', \Kip\Cms\Export\Fallbacks::aliasTarget('/old.js'));
+        self::assertSame('feed.xml/index.html', \Kip\Cms\Export\Fallbacks::aliasTarget('/feed.xml'));
+        self::assertSame('_headers/index.html', \Kip\Cms\Export\Fallbacks::aliasTarget('/_headers'));
+        self::assertSame('plain/index.html', \Kip\Cms\Export\Fallbacks::aliasTarget('/plain'));
+        self::assertNull(\Kip\Cms\Export\Fallbacks::aliasTarget('/a/../b'));
+    }
 }

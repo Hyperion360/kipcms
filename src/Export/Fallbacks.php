@@ -22,7 +22,10 @@ final class Fallbacks
                 return null;
             }
         }
-        return str_contains((string) end($segments), '.') ? implode('/', $segments) : implode('/', $segments) . '/index.html';
+        // Only a page-like name is a bare file. Any other dotted name (/old.js, /feed.xml) becomes a directory index,
+        // so an alias can never take the place of a script, a feed or a generated file.
+        $bare = preg_match('/\.html?$/iD', (string) end($segments)) === 1;
+        return $bare ? implode('/', $segments) : implode('/', $segments) . '/index.html';
     }
 
     public static function aliasHtml(string $to): string

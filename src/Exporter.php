@@ -335,6 +335,7 @@ final class Exporter
                     continue;
                 }
                 $out[] = new File($t, Delivery::contentType($t), Delivery::cacheControl($t), $body);
+                $taken[$t] = $out[array_key_last($out)];
             }
         }
         if (!$this->aliasPages) {
@@ -345,13 +346,41 @@ final class Exporter
             $t = Fallbacks::aliasTarget($from);
             if ($t === null) {
                 $this->warnings[] = "Redirect $from cannot be written as an alias page (its path is not a plain file path).";
-            } elseif (isset($taken[$t]) || $this->redirects->shadowedByLivePage($from)) {
+            } elseif (self::clashes($t, $taken) || $this->redirects->shadowedByLivePage($from)) {
                 $this->warnings[] = "Redirect $from has no alias page: a live page or file already uses that path.";
             } else {
-                $out[] = new File($t, Delivery::contentType($t), Delivery::SHORT, Fallbacks::aliasHtml($r['to_path']));
+                $out[] = $taken[$t] = new File($t, Delivery::contentType($t), Delivery::SHORT, Fallbacks::aliasHtml($r['to_path']));
             }
         }
         return $out;
+    }
+
+    /**
+     * True when writing $target would replace a planned file, sit inside one (a file where a directory is
+     * needed), or turn one into a directory.
+     *
+     * @param array<string, File> $taken
+     */
+    private static function clashes(string $target, array $taken): bool
+    {
+        if (isset($taken[$target])) {
+            return true;
+        }
+        $parts = explode('/', $target);
+        array_pop($parts);
+        $dir = '';
+        foreach ($parts as $p) {
+            $dir .= ($dir === '' ? '' : '/') . $p;
+            if (isset($taken[$dir])) {
+                return true;
+            }
+        }
+        foreach (array_keys($taken) as $k) {
+            if (str_starts_with((string) $k, $target . '/')) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** @return list<array{u: string, t: string, s: string, k: string, x: string}> */
