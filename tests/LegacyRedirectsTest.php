@@ -60,7 +60,7 @@ final class LegacyRedirectsTest extends TestCase
     {
         $r = $this->http()->get('/nothing.html');
         self::assertSame(404, $r->status);
-        self::assertSame('Page not found', $r->body);
+        self::assertStringContainsString('<h1>Page Not Found</h1>', $r->body, 'the site 404 page, the same one every other miss gets');
     }
 
     public function testAPostToARedirectedPathIsNotRedirected(): void

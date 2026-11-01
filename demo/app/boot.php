@@ -7,6 +7,7 @@ use App\Controllers\DocsController;
 use App\Controllers\EventsController;
 use App\Controllers\MembersController;
 use App\Controllers\MissController;
+use App\NotFound;
 use App\Controllers\PageController;
 use App\Controllers\SearchController;
 use App\Controllers\SeoController;
@@ -68,7 +69,16 @@ return static function (array $config, ?Session $session = null): App {
     $redirects = new Redirects($pdo, $purger);
     $app->container->instance(Redirects::class, $redirects);
     // Paths the router never matches (/old.html, /About) get their redirect lookup here; a miss stays the plain 404.
-    $app->notFound($redirects->response(...));
+    // Everything that misses, including a stranger at a real admin address, ends in the one styled 404.
+    $app->container->instance(Redirects::class, $redirects);
+    $miss = new \Kip\Cms\Admin\MissPage();
+    $miss->renderWith(static function (\Kip\Http\Request $r) use ($app): \Kip\Http\Response {
+        $scope = clone $app->container;
+        $scope->instance(\Kip\Http\Request::class, $r);
+        return $scope->make(NotFound::class)->respond();
+    });
+    $app->container->instance(\Kip\Cms\Admin\MissPage::class, $miss);
+    $app->notFound(static fn(\Kip\Http\Request $r): \Kip\Http\Response => $redirects->response($r) ?? $miss->respond($r));
     $app->container->instance(Saver::class, new Saver($pdo, new Indexer($pdo, $content), $purger, $revisions, $settings, $content));
 
     // Narrow patterns first, the catch-all page slug last.
@@ -76,6 +86,8 @@ return static function (array $config, ?Session $session = null): App {
     $app->route('/auth/attempt', AuthController::class, 'attempt');
     $app->route('/auth/logout', AuthController::class, 'logout');
     AdminRoutes::register($app);
+    // Unknown admin addresses answer every routed verb like a real one does to a stranger (see Admin\Gate).
+    $app->route('/admin', MissController::class, 'bare');
     $app->route('/cms/events', EventsController::class, 'record');
     $app->route('/members/join', MembersController::class, 'join');
     if (($config['members_cross_site'] ?? false) === true) {

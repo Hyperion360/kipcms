@@ -12,8 +12,8 @@ use Kip\Session;
 /**
  * The one door into /admin/cms. Called first by every admin action.
  *
- * - No valid login (no session, a revoked one, a missing users table): 404, so
- *   the admin's existence is not confirmed to strangers. The framework's own
+ * - No valid login (no session, a revoked one, a missing users table): the site's own 404
+ *   (MissPage), the same one an unknown address gets, so the admin's existence is not confirmed to strangers. The framework's own
  *   #[Auth] gate answers guests with a redirect, which would reveal the route,
  *   so the CMS checks the session itself through the framework's Auth class.
  * - Logged in but not an admin: redirect to the login page. Read from the
@@ -29,6 +29,7 @@ final class Gate
         private readonly Session $session,
         private readonly Request $request,
         private readonly Database $db,
+        private readonly MissPage $miss,
     ) {
     }
 
@@ -42,7 +43,7 @@ final class Gate
     public function guard(string $verb = 'GET'): ?Response
     {
         if ($this->session->get('user_id') === null || !$this->auth->sessionValid()) {
-            return new Response('Page not found', 404);
+            return $this->miss->respond($this->request);
         }
         if (!$this->isAdmin()) {
             return Response::redirect('/auth/login');

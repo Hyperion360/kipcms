@@ -33,10 +33,12 @@ final class AdminAuthzTest extends TestCase
 
     public function testAnonymousGetsA404OnEveryAdminScreen(): void
     {
+        $site404 = $this->client(null)->get('/no-such-page/at-all')->body;
+        self::assertStringContainsString('Not Found', $site404);
         foreach (Routes::GET as $path) {
             $r = $this->client(null)->get($path);
             self::assertSame(404, $r->status, $path);
-            self::assertSame('Page not found', $r->body, $path);
+            self::assertSame($site404, $r->body, $path);
         }
     }
 
@@ -44,12 +46,34 @@ final class AdminAuthzTest extends TestCase
     public function testAnonymousGetsTheSame404ForEveryVerbOnEveryAdminPath(): void
     {
         $unknown = $this->client(null)->request('GET', '/admin/cms/posts');
+        self::assertSame(404, $unknown->status);
         foreach (array_merge(Routes::GET, Routes::POST) as $path) {
             foreach (['PUT', 'DELETE'] as $verb) {
                 $r = $this->client(null)->request($verb, $path);
                 self::assertSame(404, $r->status, "$verb $path");
                 self::assertSame($unknown->body, $r->body, "$verb $path");
                 self::assertArrayNotHasKey('Allow', $r->headers, "$verb $path");
+            }
+        }
+    }
+
+    /** A stranger must not tell a real admin address from an unknown one by status, body or headers, on any routed verb. */
+    public function testRealAndUnknownAdminAddressesAreIdenticalToAStranger(): void
+    {
+        $real = ['/admin/cms', '/admin/cms/posts', '/admin/cms/posts/edit/2026-10-27-alpha', '/admin/cms/settings/save', '/admin/cms/content/edit/pages/about'];
+        $unknown = ['/admin', '/admin/nope', '/admin/cms/nope', '/admin/cms/a/b/c', '/admin/cms/a/b/c/d/e', '/admin/cms/posts/edit/x/y', '/admin/cms/posts/save'];
+        $seen = static function (\Kip\Http\Response $r): array {
+            $h = $r->headers;
+            unset($h['X-Kip-Cache']);
+            ksort($h);
+            return [$r->status, $r->body, $h];
+        };
+        foreach (['GET', 'POST', 'PUT', 'DELETE', 'HEAD'] as $verb) {
+            $want = $seen($this->client(null)->request($verb, '/admin/cms/posts'));
+            self::assertSame(404, $want[0], $verb);
+            self::assertArrayNotHasKey('Allow', $want[2], $verb);
+            foreach (array_merge($real, $unknown) as $path) {
+                self::assertSame($want, $seen($this->client(null)->request($verb, $path)), "$verb $path");
             }
         }
     }

@@ -39,7 +39,7 @@ final class MembersCrossSiteTest extends TestCase
     public function testTheCrossSiteRouteDoesNotExistUnlessTheOwnerTurnsItOn(): void
     {
         $r = (new TestClient($this->fx->app()))->post(self::ROUTE, ['email' => 'a@example.test'], self::CROSS);
-        self::assertContains($r->status, [404, 405], 'no POST route, so the public catch-all refuses it');
+        self::assertContains($r->status, [403, 404, 405], 'no such route, so the public catch-all refuses it (403 is the framework refusing a cross-site POST to any unmarked route)');
         self::assertSame(0, $this->members());
     }
 
