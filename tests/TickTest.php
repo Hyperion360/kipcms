@@ -159,13 +159,14 @@ final class TickTest extends TestCase
     public function testSettingsEditIsNoticedByTheTick(): void
     {
         $this->tick()->run();
-        $this->get('/search');
-        self::assertSame('HIT', (string) $this->get('/search')->headers['X-Kip-Cache']);
+        $this->get('/robots.txt');
+        self::assertSame('HIT', (string) $this->get('/robots.txt')->headers['X-Kip-Cache']);
         $this->fx->write('settings.json', json_encode(['name' => 'Fresh Name']), 1_700_000_900);
         $this->now += 120;
         $r = $this->tick()->lazy();
         self::assertTrue($r->settingsChanged);
-        self::assertStringContainsString('Fresh Name', $this->get('/search')->body);
+        self::assertSame('MISS', (string) $this->get('/robots.txt')->headers['X-Kip-Cache'], 'the settings change purged the cache');
+        self::assertStringContainsString('Fresh Name', $this->get('/about')->body);
     }
 
     public function testOneBrokenScheduledFileDoesNotWedgeTheTick(): void

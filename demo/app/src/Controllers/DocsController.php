@@ -53,8 +53,9 @@ final class DocsController
     public function search(): Response
     {
         $q = trim($this->request->str('q'));
-        return new Response($this->view->render('docs/search', $this->frame->with('Search Docs', [
+        // The noindex header also keeps the page cache from storing a row per distinct query.
+        return (new Response($this->view->render('docs/search', $this->frame->with('Search Docs', [
             'q' => $q, 'results' => $q === '' ? [] : $this->query->search($q, 'docs'),
-        ], $this->head->search('Search Docs'))));
+        ], $this->head->search('Search Docs')))))->withHeader('X-Robots-Tag', 'noindex');
     }
 }

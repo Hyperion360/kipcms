@@ -90,16 +90,16 @@ final class CacheInvalidationTest extends TestCase
         $settings = new Settings($this->fx->content);
         // First sighting stores the baseline hash.
         $this->purger->syncSettings($this->fx->pdo(), $settings);
-        $this->cacheState('/search');
+        $this->cacheState('/robots.txt');
         $this->cacheState('/blog/alpha');
-        self::assertSame('HIT', $this->cacheState('/search'));
+        self::assertSame('HIT', $this->cacheState('/robots.txt'));
         self::assertFalse($this->purger->syncSettings($this->fx->pdo(), $settings));
         self::assertSame('HIT', $this->cacheState('/blog/alpha'));
 
         $this->fx->write('settings.json', json_encode(['name' => 'Renamed Site']), 1_700_000_300);
         self::assertTrue($this->purger->syncSettings($this->fx->pdo(), $settings));
 
-        self::assertSame('MISS', $this->cacheState('/search'));
+        self::assertSame('MISS', $this->cacheState('/robots.txt'));
         self::assertSame('MISS', $this->cacheState('/blog/alpha'));
         self::assertStringContainsString('Renamed Site', (new TestClient($this->fx->app()))->get('/blog/alpha')->body);
     }

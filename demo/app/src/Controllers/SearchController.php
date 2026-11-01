@@ -24,8 +24,9 @@ final class SearchController
     public function index(): Response
     {
         $q = trim($this->request->str('q'));
-        return new Response($this->view->render('search', $this->frame->with('Search', [
+        // The noindex header also keeps the page cache from storing a row per distinct query.
+        return (new Response($this->view->render('search', $this->frame->with('Search', [
             'q' => $q, 'results' => $q === '' ? [] : $this->query->search($q),
-        ], $this->head->search('Search'))));
+        ], $this->head->search('Search')))))->withHeader('X-Robots-Tag', 'noindex');
     }
 }

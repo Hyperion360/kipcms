@@ -56,15 +56,15 @@ final class ContentAdminTest extends TestCase
     {
         $anon = $this->anon();
         self::assertStringContainsString('Demo Site', $anon->get('/about')->body);
-        $anon->get('/search');
+        $anon->get('/robots.txt');
         self::assertSame('HIT', $this->cacheState($this->fx, '/about'));
-        self::assertSame('HIT', $this->cacheState($this->fx, '/search'));
+        self::assertSame('HIT', $this->cacheState($this->fx, '/robots.txt'));
 
         $r = $this->http->postWithToken('/admin/cms/settings/save', $this->settingsForm());
         self::assertSame(302, $r->status);
 
         self::assertSame('MISS', $this->cacheState($this->fx, '/about'));
-        self::assertSame('MISS', $this->cacheState($this->fx, '/search'));
+        self::assertSame('MISS', $this->cacheState($this->fx, '/robots.txt'));
         self::assertStringContainsString('Renamed Site', (new TestClient($this->fx->app()))->get('/about')->body);
         $saved = json_decode((string) file_get_contents($this->fx->content . '/settings.json'), true);
         self::assertSame('https://example.test', $saved['base_url'], 'trailing slash is stripped');

@@ -112,4 +112,21 @@ final class SearchTest extends TestCase
     {
         self::assertStringContainsString('noindex', $this->http->get('/search', ['q' => 'zebra'])->body);
     }
+
+    public function testSearchResultPagesAreNeverStoredInThePageCache(): void
+    {
+        foreach (['/search', '/docs/search'] as $path) {
+            foreach (['zebra', 'zebra', 'unique-' . $path] as $q) {
+                $r = $this->http->get($path, ['q' => $q]);
+                self::assertSame(200, $r->status);
+                self::assertSame('MISS', $r->headers['X-Kip-Cache'], "$path?q=$q must not be served from the cache");
+                self::assertStringContainsString('noindex', (string) $r->headers['X-Robots-Tag']);
+            }
+        }
+        $cache = new \PDO('sqlite:' . $this->fx->data . '/cache.sqlite');
+        self::assertSame(0, (int) $cache->query('SELECT COUNT(*) FROM pages')->fetchColumn(), 'junk queries must not consume cache rows');
+        // A normal page still caches.
+        $this->http->get('/blog/alpha');
+        self::assertSame('HIT', $this->http->get('/blog/alpha')->headers['X-Kip-Cache']);
+    }
 }
