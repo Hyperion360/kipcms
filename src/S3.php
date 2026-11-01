@@ -55,6 +55,12 @@ final class S3
         $this->clock = $clock ?? static fn(): int => time();
     }
 
+    /** True when every key sits under a configured folder of the bucket. */
+    public function hasPrefix(): bool
+    {
+        return $this->prefix !== '';
+    }
+
     /** Stores one object. @throws S3Exception on any non-2xx answer */
     public function put(string $key, string $body, string $contentType, string $cacheControl): void
     {

@@ -59,7 +59,7 @@ KipCMS purges its own page cache on every write. If a CDN or reverse proxy sits 
 
     php bin/kip cms:build
 
-writes every public page, the sitemap, the feed, `robots.txt`, a `404.html`, a `search-index.json`, a `_redirects` file, and a `_headers` file to `dist/`. It reads the same index and runs the same controllers as the live site, and a test checks that the output matches the live render byte for byte, apart from form targets that a static host cannot serve. Upload `dist/` with rsync, or send it straight to an S3-compatible bucket such as Cloudflare R2 with `--s3-bucket` and `--s3-endpoint`. Both flows, the flags, and the form caveats are written up in `demo/README.md`.
+writes every public page, the sitemap, the feed, `robots.txt`, a `404.html`, a `search-index.json`, a `_redirects` file, and a `_headers` file to `dist/`. It reads the same index and runs the same controllers as the live site, and a test checks that the output matches the live render byte for byte, apart from form targets that a static host cannot serve. Upload `dist/` with rsync, or send it straight to an S3-compatible bucket such as Cloudflare R2 with `--s3-bucket` and `--s3-endpoint`. Both flows, the flags, and the form caveats are written up in `demo/README.md`. `--prune` deletes files the build no longer produces, but only in an empty directory or one an earlier build marked with `.kip-build`, and on S3 only under a `--s3-prefix`. Hosting files such as `.git`, `.well-known`, `CNAME`, `.nojekyll` and `.htaccess` are kept, and `--prune-keep=PATH` protects more.
 
 The admin never ships static. Keep the PHP site somewhere private for writing, and publish the export.
 

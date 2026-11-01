@@ -36,8 +36,26 @@ final class S3Destination implements Destination
         return true;
     }
 
+    /** A bucket has no safe "is this ours" marker cheap enough to ship, so a prune must be confined to one folder. */
+    public function assertPrunable(): void
+    {
+        if (!$this->s3->hasPrefix()) {
+            throw new BuildException('KIP_E_BUILD_PRUNE: --prune on S3 needs a non-empty --s3-prefix, so it can only touch one folder of the bucket and never the whole thing.');
+        }
+    }
+
+    public function markBuilt(): void
+    {
+    }
+
+    public function kept(): array
+    {
+        return [];
+    }
+
     public function prune(array $keep, bool $dryRun): array
     {
+        $this->assertPrunable();
         if ($keep === []) {
             throw new BuildException('KIP_E_BUILD_PRUNE: this build produced no files, so nothing was pruned.');
         }

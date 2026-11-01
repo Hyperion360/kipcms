@@ -258,16 +258,20 @@ final class Exporter
      */
     public function build(Destination $to, bool $prune = false, bool $dryRun = false): BuildReport
     {
+        if ($prune || $dryRun) {
+            $to->assertPrunable(); // before rendering or writing: a refused prune changes nothing
+        }
         $files = $this->render($this->enumerate());
         $keep = array_map(static fn(File $f): string => $f->target, $files);
         if ($dryRun) {
-            return new BuildReport([], 0, $this->warnings, $to->prune($keep, true), true);
+            return new BuildReport([], 0, $this->warnings, $to->prune($keep, true), true, $to->kept());
         }
         $report = $this->publish($files, $to);
+        $to->markBuilt();
         if (!$prune) {
             return $report;
         }
-        return new BuildReport($report->written, $report->skipped, $report->warnings, $to->prune($keep, false));
+        return new BuildReport($report->written, $report->skipped, $report->warnings, $to->prune($keep, false), false, $to->kept());
     }
 
     /** The _redirects text: one "from to status" line per stored redirect, minus rows a live page shadows. */

@@ -51,7 +51,10 @@ final class BuildTest extends TestCase
         $files = [];
         $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->out, \FilesystemIterator::SKIP_DOTS));
         foreach ($it as $f) {
-            $files[] = substr($f->getPathname(), strlen($this->out) + 1);
+            $rel = substr($f->getPathname(), strlen($this->out) + 1);
+            if ($rel !== LocalDestination::MARKER) {
+                $files[] = $rel;
+            }
         }
         sort($files);
         return $files;
@@ -79,6 +82,7 @@ final class BuildTest extends TestCase
             $this->tree()
         )), 'every expected file exists');
         self::assertSame(count($this->tree()), $report->total());
+        self::assertFileExists($this->out . '/' . LocalDestination::MARKER, 'every real build leaves its marker');
         self::assertGreaterThanOrEqual(20, $checked);
         self::assertFileDoesNotExist($this->out . '/blog/secret-draft/index.html');
         self::assertFileDoesNotExist($this->out . '/hidden/index.html');

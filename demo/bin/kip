@@ -205,25 +205,31 @@ switch ($argv[1] ?? '') {
         // php bin/kip cms:build [--out=DIR] [--origin=URL] [--assets=DIR]
         // php bin/kip cms:build --s3-bucket=NAME --s3-endpoint=URL [--s3-region=R] [--s3-prefix=P] [--s3-virtual-host] [--origin=URL]
         // Add --prune to delete files the build no longer produces, --dry-run to list them without writing or deleting.
+        // A prune needs an empty or previously built directory (or, on S3, a --s3-prefix); --prune-keep=PATH (repeatable) protects extra paths.
         // S3 credentials come from the environment only: KIP_S3_ACCESS_KEY_ID and KIP_S3_SECRET_ACCESS_KEY
         // (AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are read when those are unset).
         $flags = [];
+        $pruneKeep = [];
         foreach (array_slice($argv, 2) as $a) {
             if (!str_starts_with($a, '--')) {
                 $flags['?'] = $a;
                 continue;
             }
             [$k, $v] = array_pad(explode('=', substr($a, 2), 2), 2, '');
+            if ($k === 'prune-keep') {
+                $pruneKeep[] = $v;
+            }
             $flags[$k] = $v;
         }
-        $usage = "Usage: php bin/kip cms:build [--out=DIR] [--origin=https://origin.example.com] [--assets=DIR] [--prune] [--dry-run] [--alias-pages] [--client-search]\n"
+        $usage = "Usage: php bin/kip cms:build [--out=DIR] [--origin=https://origin.example.com] [--assets=DIR] [--prune [--prune-keep=PATH ...]] [--dry-run] [--alias-pages] [--client-search]\n"
             . "       php bin/kip cms:build --s3-bucket=NAME --s3-endpoint=https://... [--s3-region=us-east-1] [--s3-prefix=P] [--s3-virtual-host] [--origin=URL]\n"
             . "S3 credentials: set KIP_S3_ACCESS_KEY_ID and KIP_S3_SECRET_ACCESS_KEY in the environment (never on the command line).\n";
-        $known = ['out', 'origin', 'assets', 's3-bucket', 's3-endpoint', 's3-region', 's3-prefix', 's3-virtual-host', 'prune', 'dry-run', 'alias-pages', 'client-search'];
+        $known = ['out', 'origin', 'assets', 's3-bucket', 's3-endpoint', 's3-region', 's3-prefix', 's3-virtual-host', 'prune', 'prune-keep', 'dry-run', 'alias-pages', 'client-search'];
         $toS3 = array_key_exists('s3-bucket', $flags) || array_key_exists('s3-endpoint', $flags);
         if (array_diff_key($flags, array_flip($known)) !== []
             || ($toS3 && (($flags['s3-bucket'] ?? '') === '' || ($flags['s3-endpoint'] ?? '') === '' || array_key_exists('out', $flags)))
             || (!$toS3 && array_intersect_key($flags, array_flip(['s3-region', 's3-prefix', 's3-virtual-host'])) !== [])
+            || ($pruneKeep !== [] && (!(array_key_exists('prune', $flags) || array_key_exists('dry-run', $flags)) || $toS3 || in_array('', $pruneKeep, true)))
             || (($flags['prune'] ?? '') !== '' || ($flags['dry-run'] ?? '') !== '' || ($flags['alias-pages'] ?? '') !== '' || ($flags['client-search'] ?? '') !== '')
         ) {
             fwrite(STDERR, $usage);
@@ -256,7 +262,7 @@ switch ($argv[1] ?? '') {
                 $where = 's3://' . $flags['s3-bucket'];
             } else {
                 $out = ($flags['out'] ?? '') !== '' ? $flags['out'] : dirname((string) $config['app_dir']) . '/dist';
-                $destination = new Kip\Cms\Export\LocalDestination($out);
+                $destination = new Kip\Cms\Export\LocalDestination($out, $pruneKeep);
                 $where = $out;
             }
             $report = $exporter->build($destination, array_key_exists('prune', $flags), array_key_exists('dry-run', $flags));
@@ -273,11 +279,17 @@ switch ($argv[1] ?? '') {
             foreach ($report->pruned as $t) {
                 fwrite(STDOUT, "  $t\n");
             }
+            if ($report->kept !== []) {
+                fwrite(STDOUT, "Kept (protected): " . implode(', ', $report->kept) . "\n");
+            }
             exit(0);
         }
         fwrite(STDOUT, sprintf("Built %d files into %s: %d written, %d unchanged.\n", $report->total(), $where, count($report->written), $report->skipped));
         if (array_key_exists('prune', $flags)) {
             fwrite(STDOUT, sprintf("Deleted %d stale %s.\n", $n, $n === 1 ? 'file' : 'files'));
+            if ($report->kept !== []) {
+                fwrite(STDOUT, "Kept (protected): " . implode(', ', $report->kept) . "\n");
+            }
         }
         exit(0);
 

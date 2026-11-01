@@ -119,20 +119,20 @@ final class PruneTest extends TestCase
     public function testS3PruneListsThenDeletesOnlyKeysOutsideTheManifest(): void
     {
         $xml = '<ListBucketResult><IsTruncated>false</IsTruncated>'
-            . '<Contents><Key>index.html</Key></Contents><Contents><Key>old/index.html</Key></Contents><Contents><Key>notes.txt</Key></Contents></ListBucketResult>';
+            . '<Contents><Key>site/index.html</Key></Contents><Contents><Key>site/old/index.html</Key></Contents><Contents><Key>site/notes.txt</Key></Contents></ListBucketResult>';
         $t = new RecordingTransport([['status' => 200, 'headers' => [], 'body' => $xml]]);
-        $dest = new S3Destination(new S3('https://acct.r2.cloudflarestorage.com', 'site', 'auto', 'k', 's', $t));
+        $dest = new S3Destination(new S3('https://acct.r2.cloudflarestorage.com', 'site', 'auto', 'k', 's', $t, true, 'site'));
         self::assertSame(['notes.txt', 'old/index.html'], $dest->prune(['index.html'], false));
         self::assertSame(['GET', 'POST'], array_column($t->calls, 'method'));
-        self::assertStringContainsString('<Key>old/index.html</Key>', $t->calls[1]['body']);
-        self::assertStringNotContainsString('<Key>index.html</Key>', $t->calls[1]['body']);
+        self::assertStringContainsString('<Key>site/old/index.html</Key>', $t->calls[1]['body']);
+        self::assertStringNotContainsString('<Key>site/index.html</Key>', $t->calls[1]['body']);
     }
 
     public function testS3DryRunListsButNeverDeletes(): void
     {
-        $xml = '<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>old.html</Key></Contents></ListBucketResult>';
+        $xml = '<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>site/old.html</Key></Contents></ListBucketResult>';
         $t = new RecordingTransport([['status' => 200, 'headers' => [], 'body' => $xml]]);
-        $dest = new S3Destination(new S3('https://acct.r2.cloudflarestorage.com', 'site', 'auto', 'k', 's', $t));
+        $dest = new S3Destination(new S3('https://acct.r2.cloudflarestorage.com', 'site', 'auto', 'k', 's', $t, true, 'site'));
         self::assertSame(['old.html'], $dest->prune(['index.html'], true));
         self::assertSame(['GET'], array_column($t->calls, 'method'));
     }
@@ -168,5 +168,138 @@ final class PruneTest extends TestCase
         self::assertFileDoesNotExist($this->out . '/stale.html');
         [$code] = $run('--out=' . escapeshellarg($this->out) . ' --prune=yes');
         self::assertSame(2, $code, 'flags take no value');
+    }
+
+    public function testPruneRefusesANonEmptyDirectoryThisToolNeverBuilt(): void
+    {
+        mkdir($this->out, 0775, true);
+        file_put_contents($this->out . '/precious.txt', 'not ours');
+        foreach ([false, true] as $dry) {
+            try {
+                $this->exporter()->build(new LocalDestination($this->out), true, $dry);
+                self::fail('prune into an unmarked, non-empty directory must refuse');
+            } catch (\Kip\Cms\Export\BuildException $e) {
+                self::assertStringContainsString('KIP_E_BUILD_PRUNE', $e->getMessage());
+                self::assertStringContainsString(LocalDestination::MARKER, $e->getMessage());
+            }
+        }
+        self::assertFileExists($this->out . '/precious.txt');
+        self::assertFileDoesNotExist($this->out . '/index.html', 'a refused prune writes nothing');
+    }
+
+    public function testPruneIntoAnEmptyOrMissingDirectoryWorksAndLeavesTheMarker(): void
+    {
+        $report = $this->exporter()->build(new LocalDestination($this->out), true);
+        self::assertSame([], $report->pruned);
+        self::assertFileExists($this->out . '/' . LocalDestination::MARKER);
+        mkdir($this->fx->root . '/empty', 0775, true);
+        $this->exporter()->build(new LocalDestination($this->fx->root . '/empty'), true);
+        self::assertFileExists($this->fx->root . '/empty/' . LocalDestination::MARKER);
+    }
+
+    public function testAPlainBuildWritesTheMarkerAndPruneNeverDeletesIt(): void
+    {
+        $this->exporter()->build(new LocalDestination($this->out));
+        self::assertFileExists($this->out . '/' . LocalDestination::MARKER);
+        file_put_contents($this->out . '/stale.html', 'x');
+        $report = $this->exporter()->build(new LocalDestination($this->out), true);
+        self::assertSame(['stale.html'], $report->pruned);
+        self::assertFileExists($this->out . '/' . LocalDestination::MARKER);
+    }
+
+    public function testDryRunWritesNoMarker(): void
+    {
+        $this->exporter()->build(new LocalDestination($this->out), false, true);
+        self::assertFileDoesNotExist($this->out . '/' . LocalDestination::MARKER);
+    }
+
+    public function testHostingFilesAndGitAreProtectedAndListedAsKept(): void
+    {
+        $this->exporter()->build(new LocalDestination($this->out));
+        mkdir($this->out . '/.git/objects', 0775, true);
+        file_put_contents($this->out . '/.git/objects/x', 'x');
+        mkdir($this->out . '/.well-known', 0775, true);
+        file_put_contents($this->out . '/.well-known/security.txt', 'x');
+        foreach (['CNAME', '.nojekyll', '.htaccess', 'stale.html'] as $f) {
+            file_put_contents($this->out . '/' . $f, 'x');
+        }
+        $dry = $this->exporter()->build(new LocalDestination($this->out), true, true);
+        self::assertSame(['stale.html'], $dry->pruned);
+        self::assertSame(['.git', '.htaccess', '.nojekyll', '.well-known', 'CNAME'], $dry->kept);
+        $report = $this->exporter()->build(new LocalDestination($this->out), true);
+        self::assertSame(['stale.html'], $report->pruned);
+        foreach (['.git/objects/x', '.well-known/security.txt', 'CNAME', '.nojekyll', '.htaccess'] as $f) {
+            self::assertFileExists($this->out . '/' . $f, $f);
+        }
+    }
+
+    public function testPruneKeepProtectsExtraPathsAndDirectories(): void
+    {
+        $this->exporter()->build(new LocalDestination($this->out));
+        mkdir($this->out . '/uploads/2026', 0775, true);
+        file_put_contents($this->out . '/uploads/2026/a.png', 'x');
+        file_put_contents($this->out . '/ads.txt', 'x');
+        file_put_contents($this->out . '/stale.html', 'x');
+        $dest = new LocalDestination($this->out, ['uploads/', './ads.txt']);
+        $dry = $this->exporter()->build($dest, true, true);
+        self::assertSame(['stale.html'], $dry->pruned);
+        self::assertSame(['ads.txt', 'uploads'], $dry->kept);
+        $this->exporter()->build($dest, true);
+        self::assertFileExists($this->out . '/uploads/2026/a.png');
+        self::assertFileExists($this->out . '/ads.txt');
+    }
+
+    public function testPruneKeepRejectsPathsThatEscapeTheRoot(): void
+    {
+        foreach (['../x', 'a/../../x', '/etc', ''] as $bad) {
+            try {
+                new LocalDestination($this->out, [$bad]);
+                self::fail("'$bad' accepted");
+            } catch (\Kip\Cms\Export\BuildException $e) {
+                self::assertStringContainsString('KIP_E_BUILD_PRUNE', $e->getMessage());
+            }
+        }
+    }
+
+    public function testS3PruneNeedsAPrefix(): void
+    {
+        $t = new RecordingTransport([]);
+        $dest = new S3Destination(new S3('https://acct.r2.cloudflarestorage.com', 'site', 'auto', 'k', 's', $t));
+        try {
+            $this->exporter()->build($dest, true, true);
+            self::fail('an S3 prune without a prefix must refuse');
+        } catch (\Kip\Cms\Export\BuildException $e) {
+            self::assertStringContainsString('KIP_E_BUILD_PRUNE', $e->getMessage());
+            self::assertStringContainsString('--s3-prefix', $e->getMessage());
+        }
+        self::assertSame([], $t->calls, 'nothing was sent');
+    }
+
+    public function testTheCliPruneKeepFlagAndKeptListing(): void
+    {
+        $env = 'KIP_DATA_DIR=' . escapeshellarg($this->fx->data) . ' KIP_CONTENT_DIR=' . escapeshellarg($this->fx->content) . ' KIP_ORIGIN=';
+        $run = function (string $args) use ($env): array {
+            exec($env . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/demo/bin/kip') . ' cms:build ' . $args . ' 2>&1', $o, $code);
+            return [$code, implode("\n", $o)];
+        };
+        $out = '--out=' . escapeshellarg($this->out);
+        self::assertSame(0, $run($out)[0]);
+        file_put_contents($this->out . '/stale.html', 'x');
+        file_put_contents($this->out . '/ads.txt', 'x');
+        file_put_contents($this->out . '/CNAME', 'x');
+        [$code, $text] = $run("$out --dry-run --prune-keep=ads.txt --prune-keep=nothing-here");
+        self::assertSame(0, $code, $text);
+        self::assertStringContainsString('Would delete 1 file', $text);
+        self::assertStringContainsString('Kept (protected)', $text);
+        self::assertStringContainsString('ads.txt', $text);
+        self::assertStringContainsString('CNAME', $text);
+        [$code] = $run("$out --prune-keep=ads.txt");
+        self::assertSame(2, $code, '--prune-keep needs --prune or --dry-run');
+        [$code] = $run("$out --prune --prune-keep=../x");
+        self::assertSame(1, $code);
+        [$code, $text] = $run("$out --prune --prune-keep=ads.txt");
+        self::assertSame(0, $code, $text);
+        self::assertFileExists($this->out . '/ads.txt');
+        self::assertFileDoesNotExist($this->out . '/stale.html');
     }
 }
