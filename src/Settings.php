@@ -54,6 +54,12 @@ final class Settings
         return $this->text('org_name', $this->name());
     }
 
+    /** The analytics beacon switch. Off unless the file says exactly true. */
+    public function analytics(): bool
+    {
+        return ($this->all()['analytics'] ?? false) === true;
+    }
+
     public function timezone(): string
     {
         return $this->text('timezone', 'UTC');

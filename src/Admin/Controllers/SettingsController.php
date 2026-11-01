@@ -47,6 +47,7 @@ final class SettingsController
             'timezone' => $this->settings->timezone(),
             'logo' => is_string($all['logo'] ?? null) ? $all['logo'] : '',
             'same_as' => $same,
+            'analytics' => $this->settings->analytics() ? '1' : '0',
         ], $this->request->str('done') === 'saved' ? 'Settings saved. The page cache was cleared.' : '');
     }
 

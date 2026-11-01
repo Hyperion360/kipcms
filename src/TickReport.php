@@ -13,4 +13,6 @@ final class TickReport
     public array $drift = [];
     public bool $settingsChanged = false;
     public bool $purged = false;
+    /** analytics events older than the retention window that were deleted */
+    public int $eventsPruned = 0;
 }

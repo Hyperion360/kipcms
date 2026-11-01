@@ -106,6 +106,8 @@ final class Tick
             if ($pending) {
                 $this->db->prepare('DELETE FROM cms_meta WHERE k = ?')->execute([Admin\Saver::PENDING]);
             }
+            // The CLI run only: the lazy per-minute tick must not scan the events table.
+            $report->eventsPruned = $recheck ? 0 : (new Analytics($this->db, $this->clock))->prune();
             $report->purged = $changed || $report->settingsChanged;
             // Written last: a crash above leaves the watermark stale, so the next request retries.
             $this->setWatermark($this->minute());

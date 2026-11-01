@@ -38,5 +38,5 @@
   <footer>
     <div class="wrap"><?= $this->e($site ?? '') ?></div>
   </footer>
-</body>
+<?= $beacon ?? '' ?></body>
 </html>

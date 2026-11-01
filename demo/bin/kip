@@ -40,10 +40,11 @@ switch ($argv[1] ?? '') {
             exit(0);
         }
         fwrite(STDOUT, sprintf(
-            "Flipped %d scheduled, scanned %d changed files, cache %s.\n",
+            "Flipped %d scheduled, scanned %d changed files, cache %s, pruned %d old analytics events.\n",
             count($r->flipped),
             count($r->drift),
-            $r->purged ? 'purged' : 'untouched'
+            $r->purged ? 'purged' : 'untouched',
+            $r->eventsPruned
         ));
         exit(0);
 

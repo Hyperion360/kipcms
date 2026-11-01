@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App;
 
+use Kip\Cms\Analytics;
 use Kip\Cms\Settings;
 use Kip\Http\Request;
 
@@ -35,7 +36,33 @@ final class Frame
             'head' => $seo === null ? $this->head->notFound() : $this->head->block($seo),
             'nav' => self::NAV,
             'path' => $this->request->path,
+            'beacon' => $this->beacon($title === '' ? $site : $title, $extra, $seo),
         ];
+    }
+
+    /**
+     * The analytics script, or '' when the site has not switched it on. Error pages and form
+     * result pages (no seo descriptor, or kind "none") never carry it. It depends only on the
+     * index row and the settings file, so a cached page stays identical for a given settings state.
+     *
+     * @param array<string, mixed> $extra
+     * @param array<string, mixed>|null $seo
+     */
+    private function beacon(string $title, array $extra, ?array $seo): string
+    {
+        if ($seo === null || ($seo['kind'] ?? 'none') === 'none' || !$this->settings->analytics()) {
+            return '';
+        }
+        $kind = '';
+        $row = null;
+        foreach (['post', 'page', 'doc'] as $key) {
+            if (is_array($extra[$key] ?? null)) {
+                $kind = $key === 'doc' ? 'docs' : $key;
+                $row = $extra[$key];
+                break;
+            }
+        }
+        return Analytics::snippet(Analytics::pageContext($row, $this->request->path, $this->settings->baseUrl(), $title, $kind));
     }
 
     public static function page(Request $request): int

@@ -10,7 +10,7 @@ namespace Kip\Cms\Admin;
  */
 final class SettingsForm
 {
-    public const FIELDS = ['name', 'description', 'base_url', 'org_type', 'org_name', 'timezone', 'logo', 'same_as'];
+    public const FIELDS = ['name', 'description', 'base_url', 'org_type', 'org_name', 'timezone', 'logo', 'same_as', 'analytics'];
     public const MAX_LINKS = 20;
 
     /**
@@ -44,6 +44,9 @@ final class SettingsForm
         if ($in['logo'] !== '' && !self::absoluteUrl($in['logo'])) {
             $errors[] = 'The logo must be a full address starting with http:// or https://.';
         }
+        if (!in_array($in['analytics'], ['', '0', '1'], true)) {
+            $errors[] = 'Analytics must be switched on or off.';
+        }
         $links = array_values(array_unique(array_filter(array_map('trim', preg_split('/\R/', $in['same_as']) ?: []), static fn(string $l): bool => $l !== '')));
         if (count($links) > self::MAX_LINKS) {
             $errors[] = 'Add at most ' . self::MAX_LINKS . ' profile links.';
@@ -68,6 +71,11 @@ final class SettingsForm
             } else {
                 $out[$k] = $v;
             }
+        }
+        if ($in['analytics'] === '1') {
+            $out['analytics'] = true;
+        } else {
+            unset($out['analytics']);
         }
         if ($links === []) {
             unset($out['same_as']);

@@ -43,5 +43,10 @@
     <textarea name="same_as" rows="4" style="min-height:7rem"><?= $this->e($in['same_as']) ?></textarea>
     <span class="kip-hint">One full address per line, for your social profiles.</span>
   </label>
+  <div class="kip-field">
+    <input type="hidden" name="analytics" value="0">
+    <label><input type="checkbox" name="analytics" value="1"<?= ($in['analytics'] ?? '0') === '1' ? ' checked' : '' ?>> Measure visits</label>
+    <span class="kip-hint">Off by default. When on, public pages carry one small script that reports page views, scrolling and clicks you mark up to this site only. No cookies, no third parties, nothing stored about the visitor, and every page works the same without it. Switching it clears the page cache.</span>
+  </div>
   <div class="kip-actions"><button class="kip-btn" type="submit">Save settings</button></div>
 </form>

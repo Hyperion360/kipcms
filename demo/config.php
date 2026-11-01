@@ -14,8 +14,9 @@ return [
     'data_dir' => $dataDir,
     // The directory that URL path /media/ maps to. Uploads land in media/YYYY/MM/ inside it.
     'media_dir' => getenv('KIP_MEDIA_DIR') ?: __DIR__ . '/public/media',
-    // Counted per address before routing. Keyed by the first URL segment of the public form (/members/join).
-    'rate_limit' => ['members' => ['max' => 10, 'window' => 3600]],
+    // Counted per address before routing. Keyed by the first URL segment: the members form (/members/join)
+    // and the analytics intake (/cms/events; one page view can send a handful of events, so the cap is generous).
+    'rate_limit' => ['members' => ['max' => 10, 'window' => 3600], 'cms' => ['max' => 600, 'window' => 3600]],
     'app_dir' => __DIR__ . '/app',
     'views' => __DIR__ . '/app/views',
     'controller_namespace' => 'App\\Controllers\\',

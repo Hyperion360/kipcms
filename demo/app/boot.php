@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Controllers\AuthController;
 use App\Controllers\BlogController;
 use App\Controllers\DocsController;
+use App\Controllers\EventsController;
 use App\Controllers\MembersController;
 use App\Controllers\MissController;
 use App\Controllers\PageController;
@@ -12,6 +13,7 @@ use App\Controllers\SeoController;
 use Kip\App;
 use Kip\Cms\Admin\Routes as AdminRoutes;
 use Kip\Cms\Admin\Saver;
+use Kip\Cms\Analytics;
 use Kip\Cms\CachePurger;
 use Kip\Cms\ContentDb;
 use Kip\Cms\Indexer;
@@ -56,6 +58,7 @@ return static function (array $config, ?Session $session = null): App {
         null,
         $mover instanceof \Closure ? $mover : null,
     ));
+    $app->container->instance(Analytics::class, new Analytics($pdo));
     $app->container->instance(Members::class, new Members($pdo));
     $app->container->instance(Redirects::class, new Redirects($pdo, $purger));
     $app->container->instance(Saver::class, new Saver($pdo, new Indexer($pdo, $content), $purger, $revisions, $settings, $content));
@@ -65,6 +68,7 @@ return static function (array $config, ?Session $session = null): App {
     $app->route('/auth/attempt', AuthController::class, 'attempt');
     $app->route('/auth/logout', AuthController::class, 'logout');
     AdminRoutes::register($app);
+    $app->route('/cms/events', EventsController::class, 'record');
     $app->route('/members/join', MembersController::class, 'join');
     $app->route('/', BlogController::class, 'home');
     $app->route('/blog', BlogController::class, 'home');
