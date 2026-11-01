@@ -7,6 +7,7 @@ use App\Frame;
 use App\Head;
 use App\NotFound;
 use Kip\Cms\DocsNav;
+use Kip\Cms\DocsToc;
 use Kip\Cms\Query;
 use Kip\Http\Request;
 use Kip\Http\Response;
@@ -35,10 +36,15 @@ final class DocsController
         if ($row === null) {
             return NotFound::response($this->view, $this->frame);
         }
+        $meta = json_decode((string) ($row['meta'] ?? ''), true);
+        $docs = is_array($meta) && is_array($meta['docs'] ?? null) ? $meta['docs'] : [];
+        $built = DocsToc::build((string) $row['html'], $docs['toc'] ?? null);
+        $row['html'] = $built['html'];
         return new Response($this->view->render('docs/show', $this->frame->with((string) $row['title'], [
             'doc' => $row,
+            'toc' => count($built['toc']) >= 2 ? $built['toc'] : [],
             'sections' => DocsNav::sections($row['sidebar']),
-            'near' => DocsNav::neighbors($row['sidebar'], $section, $slug),
+            'near' => DocsNav::neighbors($row['sidebar'], $section, $slug, $docs),
             'current' => [$section, $slug],
         ], $this->head->docs($row))));
     }

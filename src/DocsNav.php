@@ -46,12 +46,20 @@ final class DocsNav
     }
 
     /**
-     * Previous and next page across section boundaries.
+     * Previous and next link across section boundaries, with the page's own overrides applied.
+     *
+     * The override chain, per side (prev shown; next works the same):
+     *   prev: false              removes the link
+     *   prev: "Back to basics"   keeps the computed target, replaces its label
+     *   prev_link + prev_label   fabricates a link (label defaults to the link); wins over the two above
+     * A fabricated link must be a site path or an http(s) URL; anything else is ignored.
+     * Frontmatter allows one nesting level, so the link and label are sibling keys, not a nested map.
      *
      * @param list<array<string, mixed>> $rows
-     * @return array{prev: array{slug: string, title: string, section: string}|null, next: array{slug: string, title: string, section: string}|null}
+     * @param array<string, mixed> $docs the page's `docs` frontmatter map
+     * @return array{prev: array{href: string, label: string, slug: string, title: string, section: string}|null, next: array{href: string, label: string, slug: string, title: string, section: string}|null}
      */
-    public static function neighbors(array $rows, string $section, string $slug): array
+    public static function neighbors(array $rows, string $section, string $slug, array $docs = []): array
     {
         $flat = [];
         foreach (self::sections($rows) as $s) {
@@ -59,12 +67,39 @@ final class DocsNav
                 $flat[] = $p;
             }
         }
+        $found = ['prev' => null, 'next' => null];
         foreach ($flat as $i => $p) {
             if ($p['section'] === $section && $p['slug'] === $slug) {
-                return ['prev' => $flat[$i - 1] ?? null, 'next' => $flat[$i + 1] ?? null];
+                $found = ['prev' => $flat[$i - 1] ?? null, 'next' => $flat[$i + 1] ?? null];
+                break;
             }
         }
-        return ['prev' => null, 'next' => null];
+        return ['prev' => self::side('prev', $found['prev'], $docs), 'next' => self::side('next', $found['next'], $docs)];
+    }
+
+    /**
+     * @param array{slug: string, title: string, section: string, order: int|null}|null $page
+     * @param array<string, mixed> $docs
+     * @return array{href: string, label: string, slug: string, title: string, section: string}|null
+     */
+    private static function side(string $side, ?array $page, array $docs): ?array
+    {
+        $link = $docs[$side . '_link'] ?? null;
+        if (is_string($link) && self::safeLink($link)) {
+            $label = $docs[$side . '_label'] ?? null;
+            return ['href' => $link, 'label' => is_string($label) && trim($label) !== '' ? trim($label) : $link, 'slug' => '', 'title' => '', 'section' => ''];
+        }
+        $setting = $docs[$side] ?? null;
+        if ($setting === false || $page === null) {
+            return null;
+        }
+        $label = is_string($setting) && trim($setting) !== '' ? trim($setting) : $page['title'];
+        return ['href' => '/docs/' . $page['section'] . '/' . $page['slug'], 'label' => $label] + $page;
+    }
+
+    private static function safeLink(string $link): bool
+    {
+        return preg_match('#^(/(?!/)[^\s]*|https?://[^\s]+)$#', $link) === 1;
     }
 
     /** Ordered before unordered; smaller before larger. */
