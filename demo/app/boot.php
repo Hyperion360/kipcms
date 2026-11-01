@@ -75,6 +75,9 @@ return static function (array $config, ?Session $session = null): App {
     AdminRoutes::register($app);
     $app->route('/cms/events', EventsController::class, 'record');
     $app->route('/members/join', MembersController::class, 'join');
+    if (($config['members_cross_site'] ?? false) === true) {
+        $app->route('/members/join-from-static', MembersController::class, 'joinFromStatic');
+    }
     $app->route('/', BlogController::class, 'home');
     $app->route('/page/<n>', BlogController::class, 'homePage');
     $app->route('/blog', BlogController::class, 'blog');

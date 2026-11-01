@@ -20,6 +20,8 @@ The framework refuses a cross-site post by reading the `Sec-Fetch-Site` header, 
 
 Events older than 180 days are deleted by the tick. Members are kept until you delete them, so the daily cap is also what bounds how fast that table can grow: at the default, at most 2000 rows a day.
 
+The members form on a static copy of the site is a separate decision, covered in `demo/README.md` under "Forms in static mode". The opt-in `/members/join-from-static` route skips the same-origin check on purpose and relies on the three limits above.
+
 ## Redirects
 
 A stored redirect can target a path with a query or fragment (`/new?utm_source=old#top`). The path part must be a plain site path. The query and fragment may hold printable ASCII only, with no spaces or backslashes, so a control character such as a carriage return or line feed can never reach a `Location` header. Percent-encode anything else. A target that breaks the rule is refused when the redirect is added, from the command line or the admin.

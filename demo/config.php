@@ -20,6 +20,9 @@ return [
     // Global caps on NEW guest rows per UTC day, across all visitors (0 turns one off). The per-address
     // rate limit above cannot stop many addresses; these bound how large the tables can grow in a day.
     'caps' => ['members_per_day' => 2000, 'events_per_day' => 50000],
+    // Set true only if a static copy of the site on another domain posts its members form here. It adds one
+    // route, /members/join-from-static, that skips the same-origin check (see docs/security.md).
+    'members_cross_site' => false,
     // Search Console import (php bin/kip cms:gsc:fetch). Both are unset until the owner creates a free
     // service account; the command then fails loudly and says what is missing.
     'gsc' => ['credentials_file' => getenv('KIP_GSC_CREDENTIALS') ?: '', 'site_url' => getenv('KIP_GSC_SITE') ?: ''],

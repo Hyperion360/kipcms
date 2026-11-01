@@ -119,4 +119,11 @@ Add `--client-search` and the static `/search` page gets one small script, `kip-
 
 ### Forms in static mode
 
-Search works without JavaScript by submitting to the origin, and `search-index.json` holds every public page's title, summary and the start of its text for a client-side search script to read. The members form posts to `--origin` too (or set `KIP_ORIGIN`, or `static_origin` in `config.php`). Note that the framework rejects cross-site form posts by default, so a signup from the static domain is refused until the origin accepts it. Either mark the members action as cross-site in the origin app, or route `/members/join` on the static domain to the origin (a Cloudflare Worker route or a proxy rule) and leave `--origin` unset. The admin never ships static.
+Search works without JavaScript by submitting to the origin, and `search-index.json` holds every public page's title, summary and the start of its text for a client-side search script to read. The members form posts to `--origin` too (or set `KIP_ORIGIN`, or `static_origin` in `config.php`).
+
+The framework refuses cross-site form posts by default, and a browser on the static domain sends exactly that, so a signup from the static copy gets a 403 from `/members/join`. You have two ways to let it through:
+
+1. Set `'members_cross_site' => true` in `config.php` on the PHP site. That registers one more route, `/members/join-from-static`, and `cms:build --origin` points the static form at it instead. Only that route skips the same-origin check. A guest signup carries no cookies or login to ride, so the check protects nothing there, and the route keeps the `members` rate limit (the whole `/members` prefix shares one bucket), the daily signup cap and the email validation. The cost is that anyone, from any site, can post to it. Spam is the worst case, and the rate limit and the cap bound it.
+2. Leave the setting off and route `/members/join` on the static domain to the origin (a Cloudflare Worker route or a proxy rule), leave `--origin` unset for the members form, and the browser posts same-origin. The browser then sends its own cookies and headers to the proxy, which should forward them unchanged so the rate limit still sees the visitor's address (set `KIP_TRUSTED_PROXY` when the proxy supplies it).
+
+Pick one. The admin never ships static.

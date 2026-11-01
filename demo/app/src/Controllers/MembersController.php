@@ -7,6 +7,7 @@ use App\Frame;
 use Kip\Cms\Members;
 use Kip\Http\Request;
 use Kip\Http\Response;
+use Kip\Routing\CrossSite;
 use Kip\Routing\Post;
 use Kip\View;
 
@@ -27,6 +28,20 @@ final class MembersController
 
     #[Post]
     public function join(): Response
+    {
+        return $this->signup();
+    }
+
+    /**
+     * The same signup for a static copy of the site on another domain (opt in with config
+     * 'members_cross_site'). #[CrossSite] switches off only the framework's same-origin check for
+     * this one action: that check guards against forged actions riding a logged-in visitor's
+     * cookies, and a guest signup has no cookies to ride. What still applies: the "members" rate
+     * limit (the whole /members prefix shares one bucket), the daily cap, and email validation.
+     */
+    #[Post]
+    #[CrossSite]
+    public function joinFromStatic(): Response
     {
         return $this->signup();
     }

@@ -48,6 +48,7 @@ final class Exporter
      * @param string $assetsDir a public directory whose files ship beside the pages; '' ships none
      * @param bool $aliasPages write a meta-refresh page for each redirect, for hosts that ignore _redirects
      * @param bool $clientSearch add the opt-in search script to the static search page
+     * @param string $membersAction the path the members form posts to on the origin (the cross-site route when the owner enabled it)
      */
     public function __construct(
         private readonly \PDO $db,
@@ -57,6 +58,7 @@ final class Exporter
         private readonly string $assetsDir = '',
         private readonly bool $aliasPages = false,
         private readonly bool $clientSearch = false,
+        private readonly string $membersAction = '/members/join',
     ) {
         $this->render = $render;
         $origin = rtrim($origin, '/');
@@ -77,6 +79,7 @@ final class Exporter
             $assetsDir,
             $aliasPages,
             $clientSearch,
+            $app->config('members_cross_site', false) === true ? '/members/join-from-static' : '/members/join',
         );
     }
 
@@ -400,7 +403,8 @@ final class Exporter
         }
         $pairs = [];
         foreach (self::ORIGIN_ACTIONS as $a) {
-            $pairs['action="' . $a . '"'] = 'action="' . $this->origin . $a . '"';
+            $to = $a === '/members/join' ? $this->membersAction : $a;
+            $pairs['action="' . $a . '"'] = 'action="' . $this->origin . $to . '"';
         }
         return strtr($html, $pairs);
     }
