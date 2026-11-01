@@ -15,6 +15,9 @@ final class Indexer
     private readonly Markdown $markdown;
     /** @var \Closure(): int */
     private readonly \Closure $clock;
+    private readonly Redirects $redirects;
+    /** @var array<string, string> file hash => public URL of a published file that vanished in this pass, to spot a move */
+    private array $vanished = [];
 
     /**
      * @param (\Closure(): int)|null $clock unix seconds; injectable for tests
@@ -24,6 +27,8 @@ final class Indexer
         $this->root = rtrim($contentDir, '/');
         $this->markdown = $markdown ?? new Markdown();
         $this->clock = $clock ?? static fn(): int => time();
+        // No purger: this class reports what it changed (IndexReport) and its caller purges.
+        $this->redirects = new Redirects($db, null, $this->clock);
     }
 
     /** Index (or remove) one file, given its path relative to the content directory. */
@@ -59,8 +64,10 @@ final class Indexer
             $present = array_flip($files);
             $known = $this->db->query('SELECT path FROM content_index UNION SELECT path FROM authors')->fetchAll(\PDO::FETCH_COLUMN);
             sort($known, SORT_STRING);
+            $this->vanished = [];
             foreach ($known as $path) {
                 if (!isset($present[$path])) {
+                    $this->rememberVanished($path);
                     $this->removeRows($path);
                     $report->removed[] = $path;
                 }
@@ -68,6 +75,7 @@ final class Indexer
             foreach ($files as $path) {
                 $this->process($path, $report);
             }
+            $this->vanished = [];
             $this->saveCollisions($report->collisions);
             $this->saveMeta('content_mtime', (string) $this->latestMtime());
         });
@@ -155,6 +163,7 @@ final class Indexer
     {
         $abs = $this->root . '/' . $rel;
         if (!is_file($abs)) {
+            $this->rememberVanished($rel);
             if ($this->removeRows($rel)) {
                 $report->removed[] = $rel;
             }
@@ -165,7 +174,8 @@ final class Indexer
         $mtime = (int) filemtime($abs);
         $size = (int) filesize($abs);
 
-        $st = $this->db->prepare("SELECT file_hash, file_mtime, file_size, indexed_at FROM $table WHERE path = ?");
+        $cols = $isAuthor ? '' : ', type, status, slug, docs_section';
+        $st = $this->db->prepare("SELECT file_hash, file_mtime, file_size, indexed_at$cols FROM $table WHERE path = ?");
         $st->execute([$rel]);
         $row = $st->fetch();
 
@@ -237,6 +247,67 @@ final class Indexer
 
         $this->writeContent($rel, $doc, $type, $status, $slug, $hash, $mtime, $size, $now);
         $report->indexed[] = $rel;
+        $this->recordRedirects($report, is_array($row) ? $row : null, $doc, $type, $status, $slug, $hash);
+    }
+
+    /**
+     * The three ways a published page's URL can change, and the redirects each leaves behind:
+     * the same file with a new slug, section or type; the same bytes at a new path (a move,
+     * seen in scanChanged when the old path vanished in the same pass); and the file's own
+     * `aliases` list. Only published pages have a URL, so drafts and scheduled pages record nothing.
+     *
+     * @param array<string, mixed>|null $before the index row as it was, null for a new file
+     */
+    private function recordRedirects(IndexReport $report, ?array $before, Document $doc, string $type, string $status, string $slug, string $hash): void
+    {
+        if ($status !== 'published') {
+            return;
+        }
+        $docs = is_array($doc->meta['docs'] ?? null) ? $doc->meta['docs'] : [];
+        $section = is_string($docs['section'] ?? null) ? $docs['section'] : '';
+        $url = Redirects::urlFor($type, $slug, $section);
+        $note = static function (IndexReport $r, string $from, string $to): void {
+            $r->redirects[$from] = $to;
+        };
+        $old = null;
+        if ($before !== null && ($before['status'] ?? '') === 'published') {
+            $old = Redirects::urlFor((string) $before['type'], (string) $before['slug'], (string) ($before['docs_section'] ?? ''));
+        } elseif ($before === null && isset($this->vanished[$hash])) {
+            $old = $this->vanished[$hash];
+        }
+        $candidates = [];
+        if ($old !== null && $old !== $url) {
+            $candidates[$old] = 'slug renamed';
+        }
+        $aliases = is_array($doc->meta['aliases'] ?? null) ? $doc->meta['aliases'] : [];
+        foreach ($aliases as $alias) {
+            if (is_string($alias)) {
+                $candidates[Redirects::normalize($alias) ?? ''] ??= 'alias';
+            }
+        }
+        foreach ($candidates as $from => $reason) {
+            if ($from === '' || $from === $url) {
+                continue;
+            }
+            try {
+                if ($this->redirects->put($from, $url, 301, $reason, targetIsLive: true)) {
+                    $note($report, $from, $url);
+                }
+            } catch (RedirectException) {
+                continue;
+            }
+        }
+    }
+
+    /** Before a vanished published file's rows are deleted, remember its URL under its content hash. */
+    private function rememberVanished(string $path): void
+    {
+        $st = $this->db->prepare("SELECT type, slug, docs_section, file_hash FROM content_index WHERE path = ? AND status = 'published'");
+        $st->execute([$path]);
+        $row = $st->fetch();
+        if (is_array($row)) {
+            $this->vanished[(string) $row['file_hash']] = Redirects::urlFor((string) $row['type'], (string) $row['slug'], (string) ($row['docs_section'] ?? ''));
+        }
     }
 
     private function writeContent(string $rel, Document $d, string $type, string $status, string $slug, string $hash, int $mtime, int $size, string $now): void

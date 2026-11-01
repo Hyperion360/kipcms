@@ -6,6 +6,8 @@ namespace Kip\Cms\Admin;
 use Kip\Cms\CachePurger;
 use Kip\Cms\Document;
 use Kip\Cms\Indexer;
+use Kip\Cms\RedirectException;
+use Kip\Cms\Redirects;
 use Kip\Cms\Revisions;
 use Kip\Cms\Settings;
 
@@ -38,6 +40,7 @@ final class Saver
     private readonly string $root;
     /** @var \Closure(): int */
     private readonly \Closure $clock;
+    private readonly Redirects $redirects;
 
     /** @param (\Closure(): int)|null $clock unix seconds; injectable for tests */
     public function __construct(
@@ -51,6 +54,7 @@ final class Saver
     ) {
         $this->root = rtrim($contentDir, '/');
         $this->clock = $clock ?? static fn(): int => time();
+        $this->redirects = new Redirects($db, $purger, $this->clock);
     }
 
     /** Now, in the site's own timezone (settings.json), for timestamps the write path owns. */
@@ -148,13 +152,13 @@ final class Saver
     }
 
     /**
-     * A live post whose slug changes keeps its old URL: the old path is added to the file's
-     * `aliases` list, and recordRedirect() is called. Drafts have no public URL, so renaming
-     * them records nothing.
+     * A live page whose public URL changes (a new slug, or for docs a new section) keeps its old
+     * URL: the old path is added to the file's `aliases` list and recorded as a redirect.
+     * Works for posts, pages and docs. Drafts have no public URL, so renaming them records nothing.
      */
     private function withRenameAlias(string $rel, string $prevRaw, Document $doc): Document
     {
-        if (!str_starts_with($rel, 'posts/')) {
+        if (str_starts_with($rel, 'authors/')) {
             return $doc;
         }
         try {
@@ -162,28 +166,42 @@ final class Saver
         } catch (\Kip\Cms\FrontmatterException) {
             return $doc;
         }
-        $was = $old->slug();
-        $now = $doc->slug();
-        if (($old->meta['status'] ?? 'draft') === 'draft' || $was === '' || $now === '' || $was === $now) {
+        $from = self::publicUrl($old);
+        $to = self::publicUrl($doc);
+        if (($old->meta['status'] ?? 'draft') === 'draft' || $from === null || $to === null || $from === $to) {
             return $doc;
         }
         $aliases = $doc->meta['aliases'] ?? [];
         $aliases = is_array($aliases) ? array_values(array_filter($aliases, 'is_string')) : [];
-        if (!in_array('/blog/' . $was, $aliases, true)) {
-            $aliases[] = '/blog/' . $was;
+        if (!in_array($from, $aliases, true)) {
+            $aliases[] = $from;
         }
-        $this->recordRedirect('/blog/' . $was, '/blog/' . $now);
+        $this->recordRedirect($from, $to);
         return $doc->withMeta(array_merge($doc->meta, ['aliases' => $aliases]));
     }
 
+    /** Where the router serves this document, the way the indexer would file it; null without a slug. */
+    private static function publicUrl(Document $d): ?string
+    {
+        $slug = $d->slug();
+        $type = $d->meta['type'] ?? 'post';
+        $docs = is_array($d->meta['docs'] ?? null) ? $d->meta['docs'] : [];
+        $section = is_string($docs['section'] ?? null) ? $docs['section'] : '';
+        return $slug === '' || !is_string($type) ? null : Redirects::urlFor($type, $slug, $section);
+    }
+
     /**
-     * Seam for Phase 5. The redirects table exists but nothing reads or writes it yet; when the
-     * redirect engine lands, the row (from, to, 301, 'slug renamed') is inserted here, inside the
-     * save lock. Until then the `aliases` entry in the file is the durable record, and the engine
-     * can backfill from it.
+     * Writes the redirect row inside the save lock, ahead of the file replace. The same row is
+     * also derived from the file's `aliases` entry (and from the rename itself) when the index
+     * row is updated, so a crash here costs nothing: the next index pass writes it again.
      */
     private function recordRedirect(string $fromPath, string $toPath): void
     {
+        try {
+            $this->redirects->put($fromPath, $toPath, 301, 'slug renamed', targetIsLive: true);
+        } catch (RedirectException) {
+            // A refused redirect (a loop, say) must never block saving the page itself.
+        }
     }
 
     /**

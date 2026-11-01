@@ -5,6 +5,7 @@ use App\Controllers\AuthController;
 use App\Controllers\BlogController;
 use App\Controllers\DocsController;
 use App\Controllers\MembersController;
+use App\Controllers\MissController;
 use App\Controllers\PageController;
 use App\Controllers\SearchController;
 use App\Controllers\SeoController;
@@ -16,6 +17,7 @@ use Kip\Cms\ContentDb;
 use Kip\Cms\Indexer;
 use Kip\Cms\Media;
 use Kip\Cms\Members;
+use Kip\Cms\Redirects;
 use Kip\Cms\Revisions;
 use Kip\Cms\Settings;
 use Kip\Cms\Validator;
@@ -55,6 +57,7 @@ return static function (array $config, ?Session $session = null): App {
         $mover instanceof \Closure ? $mover : null,
     ));
     $app->container->instance(Members::class, new Members($pdo));
+    $app->container->instance(Redirects::class, new Redirects($pdo, $purger));
     $app->container->instance(Saver::class, new Saver($pdo, new Indexer($pdo, $content), $purger, $revisions, $settings, $content));
 
     // Narrow patterns first, the catch-all page slug last.
@@ -76,5 +79,9 @@ return static function (array $config, ?Session $session = null): App {
     $app->route('/rss.xml', SeoController::class, 'rss');
     $app->route('/robots.txt', SeoController::class, 'robots');
     $app->route('/<slug>', PageController::class, 'show');
+    // Deeper paths nothing else owns: only here so a stored redirect gets its lookup before the 404.
+    $app->route('/<a>/<b>', MissController::class, 'any');
+    $app->route('/<a>/<b>/<c>', MissController::class, 'any');
+    $app->route('/<a>/<b>/<c>/<d>', MissController::class, 'any');
     return $app;
 };

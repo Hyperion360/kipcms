@@ -99,6 +99,74 @@ final class CliTest extends TestCase
         self::assertSame('MISS', $this->cache('/blog/beta'));
     }
 
+    /** @return array{0: int, 1: string} */
+    private function kipWithStdin(string $cmd, string $stdin): array
+    {
+        $env = 'KIP_DATA_DIR=' . escapeshellarg($this->fx->data) . ' KIP_CONTENT_DIR=' . escapeshellarg($this->fx->content);
+        $proc = proc_open($env . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/demo/bin/kip') . ' ' . $cmd, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
+        self::assertIsResource($proc);
+        fwrite($pipes[0], $stdin);
+        fclose($pipes[0]);
+        $out = (string) stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        return [proc_close($proc), $out];
+    }
+
+    public function testRedirectCommandStoresARedirectAndPurgesTheCache(): void
+    {
+        $this->kip('cms:reindex');
+        self::assertSame('MISS', $this->cache('/about'));
+        self::assertSame('HIT', $this->cache('/about'));
+        [$code, $out] = $this->kip('cms:redirect /old-about /blog/alpha');
+        self::assertSame(0, $code, $out);
+        self::assertStringContainsString('/old-about -> /blog/alpha (301)', $out);
+        $r = (new TestClient($this->fx->app()))->get('/old-about');
+        self::assertSame(301, $r->status);
+        self::assertSame('/blog/alpha', $r->headers['Location']);
+        self::assertSame('MISS', $this->cache('/about'), 'the cache was purged');
+    }
+
+    public function testRedirectCommandWarnsWhenTheOldAddressIsALivePage(): void
+    {
+        $this->kip('cms:reindex');
+        [$code, $out] = $this->kip('cms:redirect /about /blog/alpha');
+        self::assertSame(0, $code, $out);
+        self::assertStringContainsString('is a live page', $out);
+    }
+
+    public function testRedirectCommandTakesAStatusAndRefusesLoopsAndBadPaths(): void
+    {
+        $this->kip('cms:reindex');
+        [$code] = $this->kip('cms:redirect /promo /about --status=302 --reason=campaign');
+        self::assertSame(0, $code);
+        self::assertSame(302, (new TestClient($this->fx->app()))->get('/promo')->status);
+        [$code, $out] = $this->kip('cms:redirect /about /about');
+        self::assertSame(1, $code);
+        self::assertStringContainsString('itself', $out);
+        [$code, $out] = $this->kip('cms:redirect https://evil.test /about');
+        self::assertSame(1, $code);
+        self::assertStringContainsString('not a site path', $out);
+        [$code, $out] = $this->kip('cms:redirect /a /b --status=200');
+        self::assertSame(1, $code);
+        [$code, $out] = $this->kip('cms:redirect /only-one');
+        self::assertSame(2, $code);
+        self::assertStringContainsString('Usage', $out);
+    }
+
+    public function testRedirectCommandBulkReadsLinesFromStdin(): void
+    {
+        $this->kip('cms:reindex');
+        [$code, $out] = $this->kipWithStdin('cms:redirect --stdin', "/one\t/about\n/two\t/blog/alpha\n");
+        self::assertSame(0, $code, $out);
+        self::assertStringContainsString('Added or changed 2', $out);
+        self::assertSame(301, (new TestClient($this->fx->app()))->get('/one')->status);
+        self::assertSame(301, (new TestClient($this->fx->app()))->get('/two')->status);
+        [$code, $out] = $this->kipWithStdin('cms:redirect --stdin', "/three\t/about\ngarbage\n");
+        self::assertSame(1, $code, 'a bad line is a failure exit');
+        self::assertStringContainsString('line 2', $out);
+        self::assertSame(301, (new TestClient($this->fx->app()))->get('/three')->status, 'the good line still applied');
+    }
+
     public function testUnknownCommandIsAUsageError(): void
     {
         [$code, $out] = $this->kip('nope');

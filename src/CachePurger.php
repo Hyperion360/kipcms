@@ -73,10 +73,14 @@ final class CachePurger
     /** Purges content pages when an index pass changed anything. */
     public function afterIndex(IndexReport $report): bool
     {
-        if ($report->indexed === [] && $report->removed === []) {
+        if ($report->indexed === [] && $report->removed === [] && $report->redirects === []) {
             return false;
         }
         $this->purgeContent();
+        if ($report->redirects !== []) {
+            // An old URL that used to be a cached page is not tagged to any table that changed.
+            $this->purgeAll();
+        }
         return true;
     }
 

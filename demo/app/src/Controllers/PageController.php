@@ -17,6 +17,7 @@ final class PageController
         private readonly View $view,
         private readonly Frame $frame,
         private readonly Head $head,
+        private readonly NotFound $notFound,
     ) {
     }
 
@@ -24,7 +25,7 @@ final class PageController
     {
         $page = $this->query->page($slug);
         if ($page === null) {
-            return NotFound::response($this->view, $this->frame);
+            return $this->notFound->respond();
         }
         return new Response($this->view->render('pages/show', $this->frame->with((string) $page['title'], ['page' => $page], $this->head->page($page))));
     }

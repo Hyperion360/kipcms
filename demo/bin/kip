@@ -66,7 +66,55 @@ switch ($argv[1] ?? '') {
         fwrite(STDOUT, "Created $email.\n");
         exit(0);
 
+    case 'cms:redirect':
+        // php bin/kip cms:redirect <from> <to> [--status=301|302] [--reason=text]
+        // php bin/kip cms:redirect --stdin [--status=...] [--reason=...]   (lines of "from<TAB>to")
+        $flags = [];
+        $args = [];
+        foreach (array_slice($argv, 2) as $a) {
+            if (str_starts_with($a, '--')) {
+                [$k, $v] = array_pad(explode('=', substr($a, 2), 2), 2, '');
+                $flags[$k] = $v;
+            } else {
+                $args[] = $a;
+            }
+        }
+        $usage = "Usage: php bin/kip cms:redirect <from> <to> [--status=301|302] [--reason=text]\n"
+            . "       php bin/kip cms:redirect --stdin [--status=301|302] [--reason=text]   (one \"from<TAB>to\" per line)\n";
+        $status = (int) ($flags['status'] ?? 301);
+        $stdin = array_key_exists('stdin', $flags);
+        if (($stdin && $args !== []) || (!$stdin && count($args) !== 2) || array_diff_key($flags, ['status' => 1, 'reason' => 1, 'stdin' => 1]) !== []) {
+            fwrite(STDERR, $usage);
+            exit(2);
+        }
+        $pdo = Kip\Cms\ContentDb::open(substr((string) $config['db']['dsn'], strlen('sqlite:')));
+        Kip\Cms\ContentDb::migrate($pdo);
+        $redirects = new Kip\Cms\Redirects($pdo, Kip\Cms\CachePurger::fromConfig($config));
+        $reason = ($flags['reason'] ?? '') !== '' ? $flags['reason'] : 'cli';
+        if ($stdin) {
+            $r = $redirects->bulk((string) stream_get_contents(STDIN), $status, $reason);
+            fwrite(STDOUT, sprintf("Added or changed %d, unchanged %d, refused %d.\n", count($r['applied']), $r['unchanged'], count($r['errors'])));
+            foreach ($r['errors'] as $e) {
+                fwrite(STDERR, $e . "\n");
+            }
+            foreach ($r['shadowed'] as $p) {
+                fwrite(STDERR, "Note: $p is a live page, so its redirect has no effect until that page is removed or renamed.\n");
+            }
+            exit($r['errors'] === [] ? 0 : 1);
+        }
+        try {
+            $changed = $redirects->put($args[0], $args[1], $status, $reason);
+        } catch (Kip\Cms\RedirectException $e) {
+            fwrite(STDERR, $e->getMessage() . "\n");
+            exit(1);
+        }
+        fwrite(STDOUT, ($changed ? 'Redirect saved: ' : 'Already in place: ') . "{$args[0]} -> {$args[1]} ($status), page cache purged.\n");
+        if ($redirects->shadowedByLivePage($args[0])) {
+            fwrite(STDERR, "Note: {$args[0]} is a live page, so this redirect has no effect until that page is removed or renamed.\n");
+        }
+        exit(0);
+
     default:
-        fwrite(STDERR, "Usage: php bin/kip cms:reindex | cms:tick | user:create\n");
+        fwrite(STDERR, "Usage: php bin/kip cms:reindex | cms:tick | cms:redirect | user:create\n");
         exit(2);
 }

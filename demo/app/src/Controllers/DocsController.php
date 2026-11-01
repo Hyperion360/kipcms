@@ -20,6 +20,7 @@ final class DocsController
         private readonly View $view,
         private readonly Frame $frame,
         private readonly Head $head,
+        private readonly NotFound $notFound,
         private readonly Request $request,
     ) {
     }
@@ -34,7 +35,7 @@ final class DocsController
     {
         $row = $this->query->docsPage($section, $slug);
         if ($row === null) {
-            return NotFound::response($this->view, $this->frame);
+            return $this->notFound->respond();
         }
         $meta = json_decode((string) ($row['meta'] ?? ''), true);
         $docs = is_array($meta) && is_array($meta['docs'] ?? null) ? $meta['docs'] : [];

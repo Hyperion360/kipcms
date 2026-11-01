@@ -13,6 +13,8 @@ final class IndexReport
     public int $unchanged = 0;
     /** @var array<string, string> loser path => winner path */
     public array $collisions = [];
+    /** @var array<string, string> old public path => new public path, for every redirect row this pass added or changed */
+    public array $redirects = [];
     /** @var array<string, string> path => why it was not indexed (existing row left as is) */
     public array $errors = [];
 }
