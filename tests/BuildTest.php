@@ -164,6 +164,17 @@ final class BuildTest extends TestCase
         self::assertSame('text/plain; charset=utf-8', Delivery::contentType('_redirects'));
     }
 
+    public function testARedirectWhosePathHoldsAWildcardOrPlaceholderIsLeftOutWithAWarning(): void
+    {
+        $this->fx->pdo()->exec("INSERT INTO redirects (from_path, to_path, status, reason, created_at) VALUES
+            ('/old/*', '/blog/alpha', 301, 'x', '2026-01-01T00:00:00Z'),
+            ('/old/:slug', '/blog/alpha', 301, 'x', '2026-01-01T00:00:00Z'),
+            ('/plain-old', '/blog/beta', 301, 'x', '2026-01-01T00:00:00Z')");
+        $report = $this->exporter()->build(new LocalDestination($this->out));
+        self::assertSame("/plain-old /blog/beta 301\n", $this->read('_redirects'));
+        self::assertCount(2, array_filter($report->warnings, static fn(string $w): bool => str_contains($w, '_redirects') && (str_contains($w, '/old/*') || str_contains($w, '/old/:slug'))));
+    }
+
     public function testARedirectShadowedByALivePageIsLeftOutWithAWarning(): void
     {
         // Written straight to the table: put() would refuse nothing here, but a live page wins dynamically.

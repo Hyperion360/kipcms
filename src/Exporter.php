@@ -283,6 +283,10 @@ final class Exporter
                 $this->warnings[] = "Redirect {$r['from_path']} is shadowed by a live page, so it is left out of _redirects.";
                 continue;
             }
+            if (strpbrk($r['from_path'], '*:') !== false) {
+                $this->warnings[] = "Redirect {$r['from_path']} contains '*' or ':', which _redirects reads as a wildcard or placeholder, so it is left out of _redirects.";
+                continue;
+            }
             $lines[] = $r['from_path'] . ' ' . $r['to_path'] . ' ' . $r['status'];
         }
         return $lines === [] ? '' : implode("\n", $lines) . "\n";
