@@ -23,7 +23,7 @@ $url = static fn(string $status, int $page): string => '/admin/cms/posts?' . htt
       <thead><tr><th scope="col">Title</th><th scope="col">Goes live</th></tr></thead>
       <tbody>
       <?php foreach ($scheduled as $r):
-          $ok = preg_match('~^posts/([a-z0-9]+(?:[-_][a-z0-9]+)*)\.md$~', (string) $r['path'], $m) === 1; ?>
+          $ok = preg_match('~^posts/([a-z0-9]+(?:[-_][a-z0-9]+)*)\.md$~D', (string) $r['path'], $m) === 1; ?>
         <tr>
           <td><?php if ($ok): ?><a href="/admin/cms/posts/edit/<?= $this->e($m[1]) ?>"><?= $this->e($r['title'] !== '' ? $r['title'] : '(untitled)') ?></a><?php else: ?><?= $this->e($r['title']) ?><?php endif; ?></td>
           <td><span class="kip-chip kip-chip-scheduled">Due <?= $this->e($r['published_at']) ?></span></td>
@@ -42,7 +42,7 @@ $url = static fn(string $status, int $page): string => '/admin/cms/posts?' . htt
     <thead><tr><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Author</th><th scope="col">Published</th><th scope="col">Updated</th></tr></thead>
     <tbody>
     <?php foreach ($rows as $r):
-        $editable = preg_match('~^posts/([a-z0-9]+(?:[-_][a-z0-9]+)*)\.md$~', (string) $r['path'], $m) === 1; ?>
+        $editable = preg_match('~^posts/([a-z0-9]+(?:[-_][a-z0-9]+)*)\.md$~D', (string) $r['path'], $m) === 1; ?>
       <tr>
         <td><?php if ($editable): ?><a href="/admin/cms/posts/edit/<?= $this->e($m[1]) ?>"><?= $this->e($r['title'] !== '' ? $r['title'] : '(untitled)') ?></a><?php else: ?><?= $this->e($r['title']) ?> <span class="kip-hint">(rename the file to edit it here)</span><?php endif; ?></td>
         <td><span class="kip-chip kip-chip-<?= $this->e($r['status']) ?>"><?= $this->e($r['status']) ?></span></td>

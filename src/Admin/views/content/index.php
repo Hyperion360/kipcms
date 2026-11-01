@@ -18,7 +18,7 @@ $url = static fn(string $type, int $page): string => '/admin/cms/content?' . htt
     <thead><tr><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Section</th><th scope="col">Status</th></tr></thead>
     <tbody>
     <?php foreach ($rows as $r):
-        $ok = preg_match('~^(?:pages|docs/([a-z0-9]+(?:-[a-z0-9]+)*))/([a-z0-9]+(?:[-_][a-z0-9]+)*)\.md$~', (string) $r['path'], $m) === 1 && ($m[1] ?? '') !== 'pages';
+        $ok = preg_match('~^(?:pages|docs/([a-z0-9]+(?:-[a-z0-9]+)*))/([a-z0-9]+(?:[-_][a-z0-9]+)*)\.md$~D', (string) $r['path'], $m) === 1 && ($m[1] ?? '') !== 'pages';
         $dir = ($m[1] ?? '') !== '' ? $m[1] : 'pages'; ?>
       <tr>
         <td><?php if ($ok): ?><a href="/admin/cms/content/edit/<?= $this->e($dir) ?>/<?= $this->e($m[2]) ?>"><?= $this->e($r['title'] !== '' ? $r['title'] : '(untitled)') ?></a><?php else: ?><?= $this->e($r['title']) ?> <span class="kip-hint">(rename the file to edit it here)</span><?php endif; ?></td>

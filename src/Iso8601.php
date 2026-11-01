@@ -22,7 +22,7 @@ final class Iso8601
 
     public static function parse(string $value): ?\DateTimeImmutable
     {
-        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}(?::?\d{2})?)?)?$/', $value, $m) !== 1) {
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}(?::?\d{2})?)?)?$/D', $value, $m) !== 1) {
             return null;
         }
         if (!checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {

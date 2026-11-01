@@ -47,7 +47,7 @@ final class DocsToc
         if ($spec === false) {
             return null;
         }
-        if (is_string($spec) && preg_match('/^h([2-6])(?:-h([2-6]))?$/', strtolower(trim($spec)), $m) === 1) {
+        if (is_string($spec) && preg_match('/^h([2-6])(?:-h([2-6]))?$/D', strtolower(trim($spec)), $m) === 1) {
             $lo = (int) $m[1];
             $hi = isset($m[2]) ? (int) $m[2] : $lo;
             return $lo <= $hi ? [$lo, $hi] : [$hi, $lo];

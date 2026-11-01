@@ -136,7 +136,7 @@ final class JsonLd
     private static function article(array $in, string $default): array
     {
         $type = self::str($in, 'schema_type');
-        $type = preg_match('/^[A-Z][A-Za-z]{1,40}$/', $type) === 1 ? $type : $default;
+        $type = preg_match('/^[A-Z][A-Za-z]{1,40}$/D', $type) === 1 ? $type : $default;
         $url = self::str($in, 'url');
         $author = is_array($in['author'] ?? null) && self::str($in['author'], 'id') !== '' && self::str($in['author'], 'name') !== '';
         $image = self::str($in, 'image');

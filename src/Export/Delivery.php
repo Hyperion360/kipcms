@@ -50,7 +50,7 @@ final class Delivery
     /** A fingerprinted asset: a hex run of eight or more characters before the extension, as in app.3f9a1c2b.css. */
     public static function isHashed(string $target): bool
     {
-        return preg_match('/[.-][0-9a-f]{8,}\.[A-Za-z0-9]+$/', $target) === 1;
+        return preg_match('/[.-][0-9a-f]{8,}\.[A-Za-z0-9]+$/D', $target) === 1;
     }
 
     public static function cacheControl(string $target): string

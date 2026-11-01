@@ -28,7 +28,7 @@ final class Analytics
     private const LIST_KEYS = ['tags', 'jsonld_types'];
     private const MAX_TEXT = 300;
     private const MAX_LIST = 50;
-    private const ID = '/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/';
+    private const ID = '/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/D';
 
     /** @param (\Closure(): int)|null $clock unix seconds; injectable for tests */
     public function __construct(private readonly \PDO $db, private readonly ?\Closure $clock = null)
@@ -50,7 +50,7 @@ final class Analytics
         }
         $meta = json_decode(is_string($row['meta'] ?? null) ? $row['meta'] : '', true);
         $meta = is_array($meta) ? $meta : [];
-        $type = is_string($meta['schema_type'] ?? null) && preg_match('/^[A-Z][A-Za-z]{1,40}$/', $meta['schema_type']) === 1 ? $meta['schema_type'] : null;
+        $type = is_string($meta['schema_type'] ?? null) && preg_match('/^[A-Z][A-Za-z]{1,40}$/D', $meta['schema_type']) === 1 ? $meta['schema_type'] : null;
         $jsonld = match ($kind) {
             'post' => [$type ?? 'BlogPosting', 'BreadcrumbList'],
             'docs' => [$type ?? 'TechArticle', 'BreadcrumbList'],
@@ -171,7 +171,7 @@ JS;
             return null;
         }
         $path = is_string($in['path'] ?? null) ? Redirects::normalize($in['path']) : null;
-        if ($path === null || strlen($path) > self::MAX_TEXT || preg_match('#^/[A-Za-z0-9._~%/-]*$#', $path) !== 1) {
+        if ($path === null || strlen($path) > self::MAX_TEXT || preg_match('#^/[A-Za-z0-9._~%/-]*$#D', $path) !== 1) {
             return null;
         }
         $component = $in['component'] ?? '';

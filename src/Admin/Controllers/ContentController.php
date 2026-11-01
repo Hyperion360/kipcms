@@ -96,7 +96,7 @@ final class ContentController
             if (preg_match(self::SECTION, $in['section']) !== 1 || strlen($in['section']) > 40 || $in['section'] === 'pages') {
                 $errors[] = 'The section may only contain a-z, 0-9 and single hyphens or underscores, up to 40 characters, and cannot be "pages". Example: guide';
             }
-            if (preg_match('/^-?\d{1,9}$/', $in['order']) !== 1) {
+            if (preg_match('/^-?\d{1,9}$/D', $in['order']) !== 1) {
                 $errors[] = 'The order must be a whole number. Lower numbers come first.';
             }
         }

@@ -64,7 +64,7 @@ final class PostForm
         if ($order === '') {
             unset($docs['order']);
         } else {
-            $docs['order'] = preg_match('/^-?\d{1,9}$/', $order) === 1 ? (int) $order : $order;
+            $docs['order'] = preg_match('/^-?\d{1,9}$/D', $order) === 1 ? (int) $order : $order;
         }
         return $docs;
     }

@@ -228,6 +228,8 @@ final class AnalyticsTest extends TestCase
             'impression needs component' => [['name' => 'componentImpression', 'path' => '/x'], 422],
             'action needs id' => [['name' => 'componentAction', 'path' => '/x'], 422],
             'component with markup' => [['name' => 'componentImpression', 'path' => '/x', 'component' => '<b>'], 422],
+            'component with trailing newline' => [['name' => 'componentImpression', 'path' => '/x', 'component' => "hero\n"], 422],
+            'action with trailing newline' => [['name' => 'componentAction', 'path' => '/x', 'component' => 'hero', 'action' => "go\n"], 422],
             'component too long' => [['name' => 'componentImpression', 'path' => '/x', 'component' => str_repeat('a', 65)], 422],
             'context unknown key' => [['name' => 'pageView', 'path' => '/x', 'context' => ['evil' => 'x']], 422],
             'context wrong type' => [['name' => 'pageView', 'path' => '/x', 'context' => ['title' => ['x']]], 422],

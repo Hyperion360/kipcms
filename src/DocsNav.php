@@ -99,7 +99,7 @@ final class DocsNav
 
     private static function safeLink(string $link): bool
     {
-        return preg_match('#^(/(?!/)[^\s]*|https?://[^\s]+)$#', $link) === 1;
+        return preg_match('#^(/(?!/)[^\s]*|https?://[^\s]+)$#D', $link) === 1;
     }
 
     /** Ordered before unordered; smaller before larger. */

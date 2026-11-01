@@ -101,7 +101,7 @@ final class Performance
             return is_string($v) ? $v : null;
         };
         $mark = $get(Gsc::WATERMARK);
-        $mark = $mark !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $mark) === 1 ? $mark : null;
+        $mark = $mark !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $mark) === 1 ? $mark : null;
         $raw = $get(Gsc::ERROR);
         $err = $raw === null ? null : json_decode($raw, true);
         $error = is_array($err) && is_string($err['at'] ?? null) && is_string($err['date'] ?? null) && is_string($err['message'] ?? null)

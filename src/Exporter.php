@@ -56,7 +56,7 @@ final class Exporter
     ) {
         $this->render = $render;
         $origin = rtrim($origin, '/');
-        if ($origin !== '' && preg_match('#^https?://[^/\s]+$#', $origin) !== 1) {
+        if ($origin !== '' && preg_match('#^https?://[^/\s]+$#D', $origin) !== 1) {
             throw new BuildException("KIP_E_BUILD_ORIGIN: the origin '$origin' must be a scheme and host with no path, such as https://origin.example.com.");
         }
         $this->origin = $origin;

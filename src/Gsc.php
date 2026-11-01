@@ -180,7 +180,7 @@ final class Gsc
     private function watermark(): ?string
     {
         $v = $this->meta(self::WATERMARK);
-        return $v !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) === 1 ? $v : null;
+        return $v !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $v) === 1 ? $v : null;
     }
 
     private function meta(string $key): ?string

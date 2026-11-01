@@ -213,7 +213,7 @@ final class EditFlow
                 return $d;
             }
         }
-        return preg_match('/\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$/', $raw) === 1 ? Iso8601::parse($raw) : null;
+        return preg_match('/\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$/D', $raw) === 1 ? Iso8601::parse($raw) : null;
     }
 
     private function conflict(EditTarget $t, Document $mine, ConflictException $c, string $intent): Response

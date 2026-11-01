@@ -16,8 +16,8 @@ namespace Kip\Cms;
 final class Frontmatter
 {
     private const KEY = '[A-Za-z0-9_][A-Za-z0-9_.-]*';
-    private const INT = '/^-?(0|[1-9][0-9]*)$/';
-    private const FLOAT = '/^-?(0|[1-9][0-9]*)\.[0-9]+$/';
+    private const INT = '/^-?(0|[1-9][0-9]*)$/D';
+    private const FLOAT = '/^-?(0|[1-9][0-9]*)\.[0-9]+$/D';
     private const DEEP_HINT = 'only one nesting level is supported; use an inline list like [a, b] for lists inside a map';
 
     /**
@@ -96,7 +96,7 @@ final class Frontmatter
      */
     private static function splitKey(string $text, int $no, string $file): array
     {
-        if (preg_match('/^(' . self::KEY . '):(?: +(.*))?$/', $text, $m) !== 1) {
+        if (preg_match('/^(' . self::KEY . '):(?: +(.*))?$/D', $text, $m) !== 1) {
             throw new FrontmatterException("expected 'key: value', got '" . self::clip($text) . "'", $file, $no, 'keys use letters, digits, - and _; a space must follow the colon');
         }
         return [$m[1], $m[2] ?? ''];
@@ -116,7 +116,7 @@ final class Frontmatter
         if ($isList) {
             while ($i < $n) {
                 [$no, $indent, $text] = $lines[$i];
-                if ($indent !== $base || preg_match('/^-(?: +(.*))?$/', $text, $m) !== 1) {
+                if ($indent !== $base || preg_match('/^-(?: +(.*))?$/D', $text, $m) !== 1) {
                     throw new FrontmatterException('expected a list item starting with "- "', $file, $no, 'do not mix list items and key: value lines under one key');
                 }
                 $item = $m[1] ?? '';
@@ -215,7 +215,7 @@ final class Frontmatter
     private static function quoted(string $text, int $no, string $file): string
     {
         if ($text[0] === '"') {
-            if (preg_match('/^"((?:[^"\\\\]|\\\\.)*)"\s*(?:#.*)?$/s', $text, $m) !== 1) {
+            if (preg_match('/^"((?:[^"\\\\]|\\\\.)*)"\s*(?:#.*)?$/sD', $text, $m) !== 1) {
                 throw new FrontmatterException('unterminated or malformed double quote', $file, $no, 'close the quote and escape inner quotes as \\"');
             }
             $v = json_decode('"' . $m[1] . '"');
@@ -224,7 +224,7 @@ final class Frontmatter
             }
             return $v;
         }
-        if (preg_match("/^'((?:[^']|'')*)'\\s*(?:#.*)?$/s", $text, $m) !== 1) {
+        if (preg_match("/^'((?:[^']|'')*)'\\s*(?:#.*)?$/sD", $text, $m) !== 1) {
             throw new FrontmatterException('unterminated single quote', $file, $no, "close the quote; write an apostrophe as ''");
         }
         return str_replace("''", "'", $m[1]);
@@ -334,7 +334,7 @@ final class Frontmatter
 
     private static function key(string $k): string
     {
-        if (preg_match('/^' . self::KEY . '$/', $k) !== 1) {
+        if (preg_match('/^' . self::KEY . '$/D', $k) !== 1) {
             throw new \InvalidArgumentException("frontmatter key '$k' is outside the supported grammar");
         }
         return $k;
@@ -418,7 +418,7 @@ final class Frontmatter
             throw new \InvalidArgumentException("unsupported value type at '$path'");
         }
         if (
-            preg_match('/^[A-Za-z0-9][A-Za-z0-9 _.\/@+:-]*$/', $v) === 1
+            preg_match('/^[A-Za-z0-9][A-Za-z0-9 _.\/@+:-]*$/D', $v) === 1
             && !str_contains($v, ': ') && !str_ends_with($v, ':') && !str_ends_with($v, ' ')
             && self::plain($v) === $v
         ) {

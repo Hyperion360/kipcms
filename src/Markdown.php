@@ -74,24 +74,24 @@ final class Markdown
                 $i++;
                 continue;
             }
-            if (preg_match('/^ {0,3}(`{3,}|~{3,})[ \t]*([^`]*)$/', $line, $m) === 1) {
+            if (preg_match('/^ {0,3}(`{3,}|~{3,})[ \t]*([^`]*)$/D', $line, $m) === 1) {
                 $char = $m[1][0];
                 $len = strlen($m[1]);
                 $info = trim($m[2]);
                 $code = [];
                 $i++;
-                $closer = '/^ {0,3}' . preg_quote($char, '/') . '{' . $len . ',}[ \t]*$/';
+                $closer = '/^ {0,3}' . preg_quote($char, '/') . '{' . $len . ',}[ \t]*$/D';
                 while ($i < $n && preg_match($closer, $lines[$i]) !== 1) {
                     $code[] = $lines[$i];
                     $i++;
                 }
                 $i++;
                 $word = explode(' ', $info)[0];
-                $cls = preg_match('/^[A-Za-z0-9_+-]{1,32}$/', $word) === 1 ? ' class="language-' . $word . '"' : '';
+                $cls = preg_match('/^[A-Za-z0-9_+-]{1,32}$/D', $word) === 1 ? ' class="language-' . $word . '"' : '';
                 $parts[] = ['b', '<pre><code' . $cls . '>' . self::esc(implode("\n", $code)) . ($code === [] ? '' : "\n") . '</code></pre>'];
                 continue;
             }
-            if (preg_match('/^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/', $line, $m) === 1) {
+            if (preg_match('/^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/D', $line, $m) === 1) {
                 $lvl = strlen($m[1]);
                 $parts[] = ['b', "<h$lvl>" . $this->inline($m[2] ?? '') . "</h$lvl>"];
                 $i++;
@@ -105,7 +105,7 @@ final class Markdown
             if (preg_match('/^ {0,3}>/', $line) === 1) {
                 $inner = [];
                 while ($i < $n) {
-                    if (preg_match('/^ {0,3}> ?(.*)$/', $lines[$i], $m) === 1) {
+                    if (preg_match('/^ {0,3}> ?(.*)$/D', $lines[$i], $m) === 1) {
                         $inner[] = $m[1];
                     } elseif (trim($lines[$i]) !== '' && !$this->interrupts($lines[$i]) && $inner !== [] && trim(end($inner)) !== '') {
                         $inner[] = $lines[$i];
@@ -137,9 +137,9 @@ final class Markdown
             $i++;
             $heading = 0;
             while ($i < $n && trim($lines[$i]) !== '') {
-                if (preg_match('/^ {0,3}=+[ \t]*$/', $lines[$i]) === 1) {
+                if (preg_match('/^ {0,3}=+[ \t]*$/D', $lines[$i]) === 1) {
                     $heading = 1;
-                } elseif (preg_match('/^ {0,3}-+[ \t]*$/', $lines[$i]) === 1) {
+                } elseif (preg_match('/^ {0,3}-+[ \t]*$/D', $lines[$i]) === 1) {
                     $heading = 2;
                 }
                 if ($heading > 0) {
@@ -183,7 +183,7 @@ final class Markdown
 
     private function isHr(string $line): bool
     {
-        return preg_match('/^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/', $line) === 1;
+        return preg_match('/^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/D', $line) === 1;
     }
 
     private function interrupts(string $line): bool
@@ -203,7 +203,7 @@ final class Markdown
         if ($this->isHr($line)) {
             return null;
         }
-        if (preg_match('/^( {0,3})([-*+]|[0-9]{1,9}[.)])( *)(.*)$/', $line, $m) !== 1) {
+        if (preg_match('/^( {0,3})([-*+]|[0-9]{1,9}[.)])( *)(.*)$/D', $line, $m) !== 1) {
             return null;
         }
         $spaces = strlen($m[3]);
@@ -400,7 +400,7 @@ final class Markdown
     private function imageSrc(string $url): ?string
     {
         $url = preg_replace('/[\x00-\x1F\x7F]/', '', trim($url)) ?? '';
-        if (preg_match('#^data:image/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$#', $url) === 1) {
+        if (preg_match('#^data:image/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$#D', $url) === 1) {
             return $url;
         }
         $path = null;
@@ -415,7 +415,7 @@ final class Markdown
             $prefix = rtrim($this->siteOrigin, '/') . $this->mediaPrefix;
             $path = substr($url, strlen($prefix));
         }
-        if ($path === null || $path === '' || preg_match('#^[A-Za-z0-9._~/%+@-]+$#', $path) !== 1) {
+        if ($path === null || $path === '' || preg_match('#^[A-Za-z0-9._~/%+@-]+$#D', $path) !== 1) {
             return null;
         }
         if (preg_match('#(^|/)\.{1,2}(/|$)#', $path) === 1 || str_contains($path, '//') || preg_match('/%(?:2e|2f|5c)/i', $path) === 1) {
