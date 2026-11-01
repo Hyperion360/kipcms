@@ -17,6 +17,9 @@ return [
     // Counted per address before routing. Keyed by the first URL segment: the members form (/members/join)
     // and the analytics intake (/cms/events; one page view can send a handful of events, so the cap is generous).
     'rate_limit' => ['members' => ['max' => 10, 'window' => 3600], 'cms' => ['max' => 600, 'window' => 3600]],
+    // Global caps on NEW guest rows per UTC day, across all visitors (0 turns one off). The per-address
+    // rate limit above cannot stop many addresses; these bound how large the tables can grow in a day.
+    'caps' => ['members_per_day' => 2000, 'events_per_day' => 50000],
     // Search Console import (php bin/kip cms:gsc:fetch). Both are unset until the owner creates a free
     // service account; the command then fails loudly and says what is missing.
     'gsc' => ['credentials_file' => getenv('KIP_GSC_CREDENTIALS') ?: '', 'site_url' => getenv('KIP_GSC_SITE') ?: ''],

@@ -28,7 +28,17 @@ final class MembersController
     #[Post]
     public function join(): Response
     {
+        return $this->signup();
+    }
+
+    private function signup(): Response
+    {
         $email = $this->request->postStr('email');
+        if ($this->members->atCap()) {
+            // Everyone gets the same answer once the day's cap is reached, so it cannot be used to probe the list.
+            $seo = ['kind' => 'none', 'title' => 'Subscribe', 'noindex' => true, 'no_canonical' => true];
+            return (new Response($this->view->render('members/join', $this->frame->with('Subscribe', ['ok' => false, 'full' => true, 'email' => ''], $seo)), 429))->withHeader('Retry-After', (string) (86400 - time() % 86400));
+        }
         $added = $this->members->add($email, $this->request->postStr('source'), $this->request->ip);
         $seo = ['kind' => 'none', 'title' => 'Subscribe', 'noindex' => true, 'no_canonical' => true];
         if ($added === null) {

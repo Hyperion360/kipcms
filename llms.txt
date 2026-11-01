@@ -11,6 +11,7 @@
 ## Reference
 
 - [Deployment](docs/deployment.md): hosting, the tick, static export, environment variables.
+- [Security](docs/security.md): the threat model, guest endpoints, table growth caps, and known limits.
 - [Backup](docs/backup.md): what to back up, `php bin/kip cms:backup`, and how to restore.
 - [Admin guide](docs/admin-guide.md): the writing room.
 - [Why KipCMS](COMPARE.md): comparison with other systems.

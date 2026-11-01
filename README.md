@@ -53,6 +53,7 @@ That writes `content/posts/<today>-my-first-post.md` as a draft. Fill it in, set
 - [Build a site without touching the UI](docs/agent-quickstart.md): the shortest path for scripts and coding agents.
 - [Admin guide](docs/admin-guide.md): the writing room, screen by screen.
 - [Deployment](docs/deployment.md): shared hosting, the tick, static export, and environment variables.
+- [Security](docs/security.md): the threat model, guest endpoints, growth caps, and known limits.
 - [Backup](docs/backup.md): what to back up and how to restore.
 - [Why KipCMS](COMPARE.md): how it differs from other systems.
 - [llms.txt](llms.txt): the file format reference in one machine-readable page.

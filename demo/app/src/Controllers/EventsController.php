@@ -31,6 +31,7 @@ final class EventsController
             return new Response('Page not found', 404);
         }
         $status = $this->analytics->record($this->request->body);
-        return (new Response($status === 204 ? '' : 'Rejected', $status))->withHeader('Cache-Control', 'no-store');
+        $r = (new Response($status === 204 ? '' : 'Rejected', $status))->withHeader('Cache-Control', 'no-store');
+        return $status === 429 ? $r->withHeader('Retry-After', (string) (86400 - time() % 86400)) : $r;
     }
 }

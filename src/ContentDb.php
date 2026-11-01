@@ -169,6 +169,7 @@ CREATE TABLE IF NOT EXISTS members (
   email TEXT PRIMARY KEY, source TEXT NOT NULL DEFAULT '', ip TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_members_created ON members (created_at);
 
 CREATE TABLE IF NOT EXISTS redirects (
   from_path TEXT PRIMARY KEY,
@@ -185,6 +186,7 @@ CREATE TABLE IF NOT EXISTS events (
   scroll_pct INTEGER, context TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS idx_events_path_ts ON events (path, ts);
+CREATE INDEX IF NOT EXISTS idx_events_ts ON events (ts);
 
 CREATE TABLE IF NOT EXISTS gsc_pages (
   snapshot_date TEXT NOT NULL, path TEXT NOT NULL,

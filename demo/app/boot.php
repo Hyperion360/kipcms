@@ -59,8 +59,11 @@ return static function (array $config, ?Session $session = null): App {
         null,
         $mover instanceof \Closure ? $mover : null,
     ));
-    $app->container->instance(Analytics::class, new Analytics($pdo));
-    $app->container->instance(Members::class, new Members($pdo));
+    // Global caps on new guest rows per UTC day (config 'caps'; 0 turns one off). The per-address rate limit
+    // cannot stop many addresses, so these bound the table sizes.
+    $caps = is_array($config['caps'] ?? null) ? $config['caps'] : [];
+    $app->container->instance(Analytics::class, new Analytics($pdo, null, (int) ($caps['events_per_day'] ?? Analytics::DEFAULT_DAILY_CAP)));
+    $app->container->instance(Members::class, new Members($pdo, null, (int) ($caps['members_per_day'] ?? Members::DEFAULT_DAILY_CAP)));
     $app->container->instance(Performance::class, new Performance($pdo));
     $app->container->instance(Redirects::class, new Redirects($pdo, $purger));
     $app->container->instance(Saver::class, new Saver($pdo, new Indexer($pdo, $content), $purger, $revisions, $settings, $content));

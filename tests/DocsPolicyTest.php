@@ -65,7 +65,7 @@ final class DocsPolicyTest extends TestCase
     public function testTheProseSetIsComplete(): void
     {
         $names = array_map('basename', $this->prose());
-        foreach (['README.md', 'COMPARE.md', 'llms.txt', 'file-format.md', 'agent-quickstart.md', 'admin-guide.md', 'deployment.md', 'backup.md'] as $expected) {
+        foreach (['README.md', 'COMPARE.md', 'llms.txt', 'file-format.md', 'agent-quickstart.md', 'admin-guide.md', 'deployment.md', 'backup.md', 'security.md'] as $expected) {
             self::assertContains($expected, $names);
         }
     }

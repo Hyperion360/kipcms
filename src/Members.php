@@ -12,9 +12,11 @@ final class Members
 {
     public const MAX_EMAIL = 254;
     public const MAX_SOURCE = 120;
+    /** New signups accepted per UTC day, across all visitors. 0 turns the cap off. */
+    public const DEFAULT_DAILY_CAP = 2000;
 
     /** @param (\Closure(): int)|null $clock unix seconds; injectable for tests */
-    public function __construct(private readonly \PDO $db, private readonly ?\Closure $clock = null)
+    public function __construct(private readonly \PDO $db, private readonly ?\Closure $clock = null, private readonly int $dailyCap = self::DEFAULT_DAILY_CAP)
     {
     }
 
@@ -35,16 +37,31 @@ final class Members
         return substr($s, 0, self::MAX_SOURCE);
     }
 
+    /** Whether today's signups (UTC) have reached the cap, so a new address would be turned away. */
+    public function atCap(): bool
+    {
+        if ($this->dailyCap <= 0) {
+            return false;
+        }
+        $now = ($this->clock ?? static fn(): int => time())();
+        $st = $this->db->prepare('SELECT COUNT(*) FROM members WHERE created_at >= ?');
+        $st->execute([gmdate('Y-m-d\T00:00:00\Z', $now)]);
+        return (int) $st->fetchColumn() >= $this->dailyCap;
+    }
+
     /**
-     * Stores the address unless it is already there.
+     * Stores the address unless it is already there or today's cap is reached.
      *
-     * @return bool|null true when added, false when it was already on the list, null when the address is invalid
+     * @return bool|null true when added, false when it was already on the list or the cap stopped it, null when the address is invalid
      */
     public function add(string $rawEmail, string $rawSource, string $ip): ?bool
     {
         $email = self::normalize($rawEmail);
         if ($email === null) {
             return null;
+        }
+        if ($this->atCap()) {
+            return false;
         }
         $now = ($this->clock ?? static fn(): int => time())();
         $st = $this->db->prepare('INSERT OR IGNORE INTO members (email, source, ip, created_at) VALUES (?, ?, ?, ?)');

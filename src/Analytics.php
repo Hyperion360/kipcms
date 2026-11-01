@@ -23,6 +23,8 @@ final class Analytics
     public const NAMES = ['pageView', 'pageScroll', 'componentImpression', 'componentAction'];
     public const MAX_BODY = 4096;
     public const RETENTION_DAYS = 180;
+    /** New events accepted per UTC day, across all visitors. 0 turns the cap off. */
+    public const DEFAULT_DAILY_CAP = 50000;
 
     private const SCALAR_KEYS = ['title', 'slug', 'path', 'canonical', 'content_creation_method', 'series', 'author', 'published_at', 'updated_at'];
     private const LIST_KEYS = ['tags', 'jsonld_types'];
@@ -31,7 +33,7 @@ final class Analytics
     private const ID = '/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/D';
 
     /** @param (\Closure(): int)|null $clock unix seconds; injectable for tests */
-    public function __construct(private readonly \PDO $db, private readonly ?\Closure $clock = null)
+    public function __construct(private readonly \PDO $db, private readonly ?\Closure $clock = null, private readonly int $dailyCap = self::DEFAULT_DAILY_CAP)
     {
     }
 
@@ -136,7 +138,7 @@ JS;
     /**
      * Validates and stores one event.
      *
-     * @return int the HTTP status to answer with: 204 stored, 400 not a JSON object, 413 too large, 422 a field is wrong
+     * @return int the HTTP status to answer with: 204 stored, 400 not a JSON object, 413 too large, 422 a field is wrong, 429 the day's cap is reached
      */
     public function record(string $rawBody): int
     {
@@ -152,9 +154,20 @@ JS;
             return 422;
         }
         $now = ($this->clock ?? static fn(): int => time())();
+        if ($this->dailyCap > 0 && $this->today($now) >= $this->dailyCap) {
+            return 429;
+        }
         $this->db->prepare('INSERT INTO events (ts, name, path, component, action_id, scroll_pct, context) VALUES (?, ?, ?, ?, ?, ?, ?)')
             ->execute([gmdate(Iso8601::UTC_FORMAT, $now), $row['name'], $row['path'], $row['component'], $row['action'], $row['scroll'], $row['context']]);
         return 204;
+    }
+
+    /** Events stored since 00:00 UTC of the day $now falls in. */
+    private function today(int $now): int
+    {
+        $st = $this->db->prepare('SELECT COUNT(*) FROM events WHERE ts >= ?');
+        $st->execute([gmdate('Y-m-d\T00:00:00\Z', $now)]);
+        return (int) $st->fetchColumn();
     }
 
     /**

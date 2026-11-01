@@ -62,6 +62,38 @@ final class RedirectsTest extends TestCase
 
     // The miss path
 
+    /** @return array<string, array{string}> */
+    public static function badSuffixes(): array
+    {
+        return [
+            'carriage return' => ["/new?a=1\rSet-Cookie: x=1"],
+            'line feed' => ["/new#frag\nLocation: https://evil.test"],
+            'nul' => ["/new?a=\0b"],
+            'space' => ['/new?a=b c'],
+            'tab' => ["/new?a=b\tc"],
+            'delete char' => ["/new?a=\x7f"],
+            'backslash' => ['/new?a=\\evil'],
+            'unicode line separator' => ["/new?a=\u{2028}b"],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('badSuffixes')]
+    public function testAControlCharacterInTheQueryOrFragmentOfTheTargetIsRefused(string $to): void
+    {
+        $this->expectException(RedirectException::class);
+        try {
+            $this->r->put('/old-thing', $to);
+        } finally {
+            self::assertSame(0, (int) $this->fx->pdo()->query("SELECT COUNT(*) FROM redirects WHERE from_path = '/old-thing'")->fetchColumn());
+        }
+    }
+
+    public function testAnOrdinaryQueryAndFragmentSuffixStillWorks(): void
+    {
+        self::assertTrue($this->r->put('/old-thing', '/blog/alpha?utm_source=old&x=a%20b#top'));
+        self::assertSame('/blog/alpha?utm_source=old&x=a%20b#top', $this->fx->pdo()->query("SELECT to_path FROM redirects WHERE from_path = '/old-thing'")->fetchColumn());
+    }
+
     public function testAStoredRedirectAnswers301BeforeTheNotFoundPage(): void
     {
         $this->r->put('/blog/old-alpha', '/blog/alpha');

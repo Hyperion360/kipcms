@@ -105,7 +105,10 @@ final class Redirects
         if ($a === null) {
             throw new RedirectException("'$from' is not a site path: start it with / and leave out the domain, ? and #.");
         }
-        $toPath = self::normalize((string) preg_replace('/[?#].*$/', '', trim($to)));
+        $target = trim($to);
+        $cut = strcspn($target, '?#');
+        $suffix = substr($target, $cut);
+        $toPath = self::normalize(substr($target, 0, $cut));
         if ($toPath === null) {
             throw new RedirectException("'$to' is not a site path: start it with / and leave out the domain.");
         }
@@ -118,7 +121,9 @@ final class Redirects
         if ($a === $toPath) {
             throw new RedirectException("$a cannot redirect to itself.");
         }
-        $suffix = substr(trim($to), strlen((string) preg_replace('/[?#].*$/', '', trim($to))));
+        if ($suffix !== '' && preg_match('/^[?#][\x21-\x5b\x5d-\x7e]*$/D', $suffix) !== 1) {
+            throw new RedirectException("The query or fragment of " . json_encode($to, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) . " may only hold printable ASCII with no spaces or backslashes: percent-encode anything else.");
+        }
         $changed = false;
         $this->inTransaction(function () use ($a, $toPath, $suffix, $to, $status, $reason, $targetIsLive, &$changed): void {
             if ($targetIsLive) {
