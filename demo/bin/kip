@@ -20,6 +20,17 @@ switch ($argv[1] ?? '') {
         foreach ($r->errors as $path => $why) {
             fwrite(STDERR, "$path: $why\n");
         }
+        // Validator hints: warnings only, they never change the exit code.
+        $v = Maintenance::fromConfig($config)->validate();
+        if (!$v->isEmpty()) {
+            fwrite(STDERR, sprintf("%d validation %s:\n", $v->total(), $v->total() === 1 ? 'problem' : 'problems'));
+            foreach ($v->shown() as $violation) {
+                fwrite(STDERR, '  ' . $violation . "\n");
+            }
+            if ($v->hidden() > 0) {
+                fwrite(STDERR, sprintf("  ... and %d more\n", $v->hidden()));
+            }
+        }
         exit($r->errors === [] ? 0 : 1);
 
     case 'cms:tick':

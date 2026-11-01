@@ -26,6 +26,17 @@ final class Maintenance
         return new self($pdo, new Indexer($pdo, $content), CachePurger::fromConfig($config), new Settings($content));
     }
 
+    /**
+     * The publish gate run over every file on disk, as reindex output: the
+     * same violations (code, file:line, hint) the admin and `cms:validate`
+     * would show. Call after reindex(), so author references resolve against
+     * the fresh index. It reports; it never blocks or changes anything.
+     */
+    public function validate(?\DateTimeImmutable $now = null): ValidationReport
+    {
+        return (new Validator($this->db))->validateAll($this->indexer->documents(), $now);
+    }
+
     public function reindex(): IndexReport
     {
         $report = $this->indexer->rebuild();

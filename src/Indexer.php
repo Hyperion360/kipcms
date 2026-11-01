@@ -98,6 +98,27 @@ final class Indexer
         return $report;
     }
 
+    /**
+     * Every content document on disk (authors excluded), parsed fresh from
+     * the files. Files whose frontmatter does not parse are skipped: the
+     * indexer already reports those as errors.
+     *
+     * @return \Generator<int, Document>
+     */
+    public function documents(): \Generator
+    {
+        foreach ($this->listFiles() as $rel) {
+            if (str_starts_with($rel, 'authors/')) {
+                continue;
+            }
+            try {
+                yield Document::load($this->root . '/' . $rel, $rel);
+            } catch (FrontmatterException | \RuntimeException) {
+                continue;
+            }
+        }
+    }
+
     /** Newest file mtime in the tree (unix seconds); cheap "anything changed?" signal. */
     public function latestMtime(): int
     {
