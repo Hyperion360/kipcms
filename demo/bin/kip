@@ -1,0 +1,42 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+use Kip\Cms\Maintenance;
+use Kip\Cms\Tick;
+
+$autoload = is_file(__DIR__ . '/../vendor/autoload.php') ? __DIR__ . '/../vendor/autoload.php' : __DIR__ . '/../../vendor/autoload.php';
+require $autoload;
+
+$config = require __DIR__ . '/../config.php';
+if (!is_dir($config['data_dir'])) {
+    mkdir($config['data_dir'], 0775, true);
+}
+
+switch ($argv[1] ?? '') {
+    case 'cms:reindex':
+        $r = Maintenance::fromConfig($config)->reindex();
+        fwrite(STDOUT, sprintf("Indexed %d files, %d errors, page cache purged.\n", count($r->indexed), count($r->errors)));
+        foreach ($r->errors as $path => $why) {
+            fwrite(STDERR, "$path: $why\n");
+        }
+        exit($r->errors === [] ? 0 : 1);
+
+    case 'cms:tick':
+        $r = Tick::fromConfig($config)->run();
+        if (!$r->ran) {
+            fwrite(STDOUT, "Skipped: another tick is running.\n");
+            exit(0);
+        }
+        fwrite(STDOUT, sprintf(
+            "Flipped %d scheduled, scanned %d changed files, cache %s.\n",
+            count($r->flipped),
+            count($r->drift),
+            $r->purged ? 'purged' : 'untouched'
+        ));
+        exit(0);
+
+    default:
+        fwrite(STDERR, "Usage: php bin/kip cms:reindex | cms:tick\n");
+        exit(2);
+}

@@ -9,3 +9,4 @@ tmp/
 .phpunit.result.cache
 demo/data/
 demo/vendor/
+.kip-*.lock

@@ -1,0 +1,16 @@
+<?php
+declare(strict_types=1);
+
+namespace Kip\Cms;
+
+/** What one Tick did. `ran` is false when it was skipped (same minute, or another process holds the lock). */
+final class TickReport
+{
+    public bool $ran = false;
+    /** @var list<string> scheduled files flipped to published */
+    public array $flipped = [];
+    /** @var list<string> files the scan picked up or removed (external edits, drift) */
+    public array $drift = [];
+    public bool $settingsChanged = false;
+    public bool $purged = false;
+}

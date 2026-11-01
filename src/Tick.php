@@ -1,0 +1,154 @@
+<?php
+declare(strict_types=1);
+
+namespace Kip\Cms;
+
+/**
+ * The CMS's clock. Runs from the CLI (`cms:tick`) or lazily from the front
+ * controller, once per minute, and does three jobs:
+ *
+ * 1. Scan: re-index files edited outside the CMS (the drift scan).
+ * 2. Flip: publish scheduled posts whose time has come, by rewriting the
+ *    file's status (files stay the source of truth) and re-indexing it.
+ * 3. Purge: clear the page cache when anything above changed, or when
+ *    settings.json did.
+ *
+ * It writes through a raw PDO, so the framework's write-to-purge tap never
+ * sees it; every purge here is explicit (see CachePurger).
+ *
+ * The lazy entry point must run BEFORE App::handle(): a warm page cache
+ * answers inside handle() without running any controller, so a tick placed
+ * in a controller would never fire for cached pages.
+ */
+final class Tick
+{
+    private const WATERMARK = 'tick_minute';
+
+    private readonly string $root;
+    /** @var \Closure(): int */
+    private readonly \Closure $clock;
+
+    /** @param (\Closure(): int)|null $clock unix seconds; injectable for tests */
+    public function __construct(
+        private readonly \PDO $db,
+        private readonly Indexer $indexer,
+        string $contentDir,
+        private readonly CachePurger $purger,
+        private readonly Settings $settings,
+        ?\Closure $clock = null,
+    ) {
+        $this->root = rtrim($contentDir, '/');
+        $this->clock = $clock ?? static fn(): int => time();
+    }
+
+    /**
+     * Wires a Tick from the app config (db.dsn, content_dir, cache_db).
+     *
+     * @param array<string, mixed> $config
+     * @param (\Closure(): int)|null $clock
+     */
+    public static function fromConfig(array $config, ?\Closure $clock = null): self
+    {
+        $pdo = ContentDb::open(substr((string) $config['db']['dsn'], strlen('sqlite:')));
+        ContentDb::migrate($pdo);
+        $content = (string) $config['content_dir'];
+        return new self($pdo, new Indexer($pdo, $content, $clock), $content, CachePurger::fromConfig($config), new Settings($content), $clock);
+    }
+
+    /** Runs at most once per wall-clock minute. A cheap read when nothing is due. */
+    public function lazy(): TickReport
+    {
+        if ($this->watermark() === $this->minute()) {
+            return new TickReport();
+        }
+        return $this->tick(recheck: true);
+    }
+
+    /** Runs now, regardless of the watermark. */
+    public function run(): TickReport
+    {
+        return $this->tick(recheck: false);
+    }
+
+    private function tick(bool $recheck): TickReport
+    {
+        $report = new TickReport();
+        $lock = @fopen($this->root . '/.kip-tick.lock', 'c');
+        if ($lock === false) {
+            return $report;
+        }
+        try {
+            if (!flock($lock, LOCK_EX | LOCK_NB)) {
+                return $report;
+            }
+            // Another request may have ticked between our watermark read and the lock.
+            if ($recheck && $this->watermark() === $this->minute()) {
+                return $report;
+            }
+            $report->ran = true;
+            $scan = $this->indexer->scanChanged();
+            $report->drift = [...$scan->indexed, ...$scan->removed];
+            $changed = $report->drift !== [];
+
+            foreach ($this->due() as $rel) {
+                if ($this->flip($rel)) {
+                    $report->flipped[] = $rel;
+                    $changed = true;
+                }
+            }
+            $report->settingsChanged = $this->purger->syncSettings($this->db, $this->settings);
+            if ($changed) {
+                $this->purger->purgeContent();
+            }
+            $report->purged = $changed || $report->settingsChanged;
+            // Written last: a crash above leaves the watermark stale, so the next request retries.
+            $this->setWatermark($this->minute());
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+        return $report;
+    }
+
+    /** @return list<string> */
+    private function due(): array
+    {
+        $now = gmdate(Iso8601::UTC_FORMAT, ($this->clock)());
+        $stmt = $this->db->prepare("SELECT path FROM content_index WHERE status = 'scheduled' AND published_at_utc != '' AND published_at_utc <= ? ORDER BY published_at_utc, path");
+        $stmt->execute([$now]);
+        /** @var list<string> */
+        return $stmt->fetchAll(\PDO::FETCH_COLUMN);
+    }
+
+    /** Only flips when the file itself still says scheduled; the file wins over a stale index row. */
+    private function flip(string $rel): bool
+    {
+        $abs = $this->root . '/' . $rel;
+        if (!is_file($abs)) {
+            return false;
+        }
+        $doc = Document::load($abs, $rel);
+        if (($doc->meta['status'] ?? null) !== 'scheduled') {
+            return false;
+        }
+        $doc->withMeta(array_merge($doc->meta, ['status' => 'published']))->save($abs);
+        $this->indexer->indexFile($rel);
+        return true;
+    }
+
+    private function minute(): int
+    {
+        return intdiv(($this->clock)(), 60);
+    }
+
+    private function watermark(): ?int
+    {
+        $v = $this->db->query("SELECT v FROM cms_meta WHERE k = '" . self::WATERMARK . "'")->fetchColumn();
+        return is_string($v) && ctype_digit($v) ? (int) $v : null;
+    }
+
+    private function setWatermark(int $minute): void
+    {
+        $this->db->prepare('INSERT OR REPLACE INTO cms_meta (k, v) VALUES (?, ?)')->execute([self::WATERMARK, (string) $minute]);
+    }
+}
