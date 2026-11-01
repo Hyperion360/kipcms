@@ -59,6 +59,36 @@ final class Settings
         return $this->text('timezone', 'UTC');
     }
 
+    /**
+     * Replaces settings.json atomically (temp file, then rename), so a reader never sees half a
+     * file. Callers pass the whole map, unknown keys included.
+     *
+     * @param array<string, mixed> $data
+     */
+    public function write(array $data): void
+    {
+        $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
+        if (!is_dir($this->contentDir) && !@mkdir($this->contentDir, 0775, true) && !is_dir($this->contentDir)) {
+            throw new \RuntimeException('cannot create ' . $this->contentDir);
+        }
+        $tmp = $this->contentDir . '/.settings.json.tmp.' . bin2hex(random_bytes(6));
+        try {
+            if (file_put_contents($tmp, $json) !== strlen($json)) {
+                throw new \RuntimeException("short write to $tmp");
+            }
+            if (is_file($this->path())) {
+                @chmod($tmp, fileperms($this->path()) & 0777);
+            }
+            if (!rename($tmp, $this->path())) {
+                throw new \RuntimeException('cannot replace ' . $this->path());
+            }
+        } finally {
+            if (is_file($tmp)) {
+                @unlink($tmp);
+            }
+        }
+    }
+
     /** Hash of the file bytes, '' when the file is absent. */
     public function hash(): string
     {

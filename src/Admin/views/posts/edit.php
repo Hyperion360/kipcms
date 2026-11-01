@@ -43,6 +43,16 @@ $publishedAt = is_string($meta['published_at'] ?? null) ? $meta['published_at'] 
     <input type="text" name="summary" value="<?= $this->e($meta['summary'] ?? '') ?>">
     <span class="kip-hint">Up to 160 characters. Becomes the meta description.</span>
   </label>
+  <?php if ($type === 'docs'): ?>
+  <label class="kip-field">Docs section
+    <input type="text" name="docs_section" value="<?= $this->e($docsSection) ?>">
+    <span class="kip-hint">Groups the page in the docs sidebar. Example: guide</span>
+  </label>
+  <label class="kip-field">Docs order
+    <input type="text" inputmode="numeric" name="docs_order" value="<?= $this->e($docsOrder) ?>">
+    <span class="kip-hint">A whole number. Lower comes first.</span>
+  </label>
+  <?php endif; ?>
   <label class="kip-field">Author
     <select name="author">
       <option value="">No author</option>

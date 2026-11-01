@@ -109,7 +109,7 @@ final class SaverTest extends TestCase
 
     public function testOnlyEditableContentPathsAreAccepted(): void
     {
-        foreach (['../evil.md', 'posts/../../x.md', 'posts/Up.md', 'pages/about.md', 'posts/a.php', '/etc/passwd'] as $bad) {
+        foreach (['../evil.md', 'posts/../../x.md', 'posts/Up.md', 'drafts/about.md', 'docs/a/b/c.md', 'docs/Guide/x.md', 'pages/sub/about.md', 'posts/a.php', '/etc/passwd'] as $bad) {
             try {
                 $this->saver->write($bad, new Document([], 'x'), 'u', 'save');
                 self::fail("accepted $bad");

@@ -10,13 +10,13 @@ namespace Kip\Cms;
  *
  * Rules: a snapshot is skipped when the newest row for that file already holds the same bytes
  * (a retry after a crash, or a double submit, adds nothing), and only the newest CAP rows per
- * file are kept. The reason tag says which action replaced the file: save, publish, restore
- * or overwrite (an admin saved over an edit made elsewhere, after reviewing the conflict).
+ * file are kept. The reason tag says which action replaced the file: save, publish, restore,
+ * overwrite (an admin saved over an edit made elsewhere, after reviewing the conflict) or delete.
  */
 final class Revisions
 {
     public const CAP = 25;
-    public const REASONS = ['save', 'publish', 'restore', 'overwrite'];
+    public const REASONS = ['save', 'publish', 'restore', 'overwrite', 'delete'];
 
     /** @var \Closure(): int */
     private readonly \Closure $clock;

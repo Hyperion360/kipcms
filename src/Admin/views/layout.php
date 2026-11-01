@@ -86,7 +86,10 @@ tbody tr:last-child td{border-bottom:0}
     <div class="kip-nav">
       <?= $link('dashboard', '/admin/cms', 'Dashboard') ?>
       <?= $link('posts', '/admin/cms/posts', 'Posts') ?>
+      <?= $link('content', '/admin/cms/content', 'Pages and docs') ?>
       <?= $link('authors', '/admin/cms/authors', 'Authors') ?>
+      <?= $link('members', '/admin/cms/members', 'Members') ?>
+      <?= $link('settings', '/admin/cms/settings', 'Settings') ?>
       <a class="kip-nav-link" href="/" target="_blank" rel="noopener">View site</a>
     </div>
     <div class="kip-who">

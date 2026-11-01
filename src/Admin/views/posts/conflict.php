@@ -25,6 +25,8 @@ $flat = static fn(mixed $v): string => is_array($v) ? implode(', ', array_map('s
   <input type="hidden" name="summary" value="<?= $this->e($mine->meta['summary'] ?? '') ?>">
   <input type="hidden" name="author" value="<?= $this->e($mine->meta['author'] ?? '') ?>">
   <input type="hidden" name="tags" value="<?= $this->e($flat($mine->meta['tags'] ?? '')) ?>">
+  <input type="hidden" name="docs_section" value="<?= $this->e($flat($mine->meta['docs']['section'] ?? '')) ?>">
+  <input type="hidden" name="docs_order" value="<?= $this->e($flat($mine->meta['docs']['order'] ?? '')) ?>">
   <input type="hidden" name="scheduled_for" value="<?= $this->e($scheduledFor) ?>">
   <input type="hidden" name="body" value="<?= $this->e($mine->body) ?>">
   <div class="kip-actions">

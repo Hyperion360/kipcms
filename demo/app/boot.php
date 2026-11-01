@@ -40,7 +40,10 @@ return static function (array $config, ?Session $session = null): App {
     $revisions = new Revisions($pdo);
     $app->container->instance(Revisions::class, $revisions);
     $app->container->instance(Validator::class, new Validator($pdo));
-    $app->container->instance(Saver::class, new Saver($pdo, new Indexer($pdo, $content), CachePurger::fromConfig($config), $revisions, $settings, $content));
+    $purger = CachePurger::fromConfig($config);
+    $app->container->instance(CachePurger::class, $purger);
+    $app->container->instance(\PDO::class, $pdo);
+    $app->container->instance(Saver::class, new Saver($pdo, new Indexer($pdo, $content), $purger, $revisions, $settings, $content));
 
     // Narrow patterns first, the catch-all page slug last.
     $app->route('/auth/login', AuthController::class, 'login');

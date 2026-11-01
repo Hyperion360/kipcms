@@ -32,7 +32,8 @@ use Kip\Cms\Settings;
 final class Saver
 {
     public const PENDING = 'purge_pending';
-    private const REL = '~^(posts|authors)/[a-z0-9]+([-_][a-z0-9]+)*\.md$~';
+    /** posts/x.md, pages/x.md, authors/x.md or docs/<section>/x.md: the files the admin may write. */
+    private const REL = '~^(?:(?:posts|pages|authors)/[a-z0-9]+(?:[-_][a-z0-9]+)*|docs/[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:[-_][a-z0-9]+)*)\.md$~';
 
     private readonly string $root;
     /** @var \Closure(): int */
@@ -111,6 +112,38 @@ final class Saver
             $this->purger->purgeContent();
             $this->setPending(false);
             return new Saved(true, $hash);
+        });
+    }
+
+    /**
+     * Removes an author file, with the same ordered steps and lock as a write: the file's text
+     * goes into revisions first (reason `delete`), so it can be recovered. $veto runs inside
+     * the lock, after the file is known to exist, and returns a refusal message or null; a
+     * refusal touches nothing. Only authors can be deleted here.
+     *
+     * @param \Closure(): ?string $veto
+     * @return ?string the refusal message, or null when the file was deleted (or was already gone)
+     */
+    public function deleteAuthor(string $rel, string $by, \Closure $veto): ?string
+    {
+        if (preg_match(self::REL, $rel) !== 1 || !str_starts_with($rel, 'authors/')) {
+            throw new \InvalidArgumentException("not a deletable author file: $rel");
+        }
+        $abs = $this->root . '/' . $rel;
+        return $this->locked(function () use ($rel, $abs, $by, $veto): ?string {
+            if (!is_file($abs)) {
+                return null;
+            }
+            if (($why = $veto()) !== null) {
+                return $why;
+            }
+            $this->setPending(true);
+            $this->revisions->snapshot($rel, (string) file_get_contents($abs), $by, 'delete');
+            unlink($abs);
+            $this->indexer->indexFile($rel);
+            $this->purger->purgeContent();
+            $this->setPending(false);
+            return null;
         });
     }
 
