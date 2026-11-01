@@ -108,12 +108,13 @@ final class BuildTest extends TestCase
         self::assertSame('sitemap.xml', Exporter::targetPath(new Page('/sitemap.xml', 'file')));
         self::assertSame('404.html', Exporter::targetPath(new Page('/404', 'status', [], 404)));
         foreach (['/a/../b', '/a//b', '/a/./b', "/a\\b", "/a\x00b"] as $bad) {
+            $refused = false;
             try {
                 Exporter::targetPath(new Page($bad, 'html'));
-                self::fail("accepted $bad");
             } catch (BuildException) {
-                self::assertTrue(true);
+                $refused = true;
             }
+            self::assertTrue($refused, "accepted $bad");
         }
         $this->expectException(BuildException::class);
         Exporter::targetPath(new Page('/x', 'pdf'));
@@ -257,12 +258,13 @@ final class BuildTest extends TestCase
     public function testABadOriginIsRefused(): void
     {
         foreach (['ftp://x.test', 'origin.example.com', 'https://x.test/path', 'https://x test'] as $bad) {
+            $refused = false;
             try {
                 $this->exporter($bad);
-                self::fail("accepted $bad");
             } catch (BuildException) {
-                self::assertTrue(true);
+                $refused = true;
             }
+            self::assertTrue($refused, "accepted $bad");
         }
     }
 

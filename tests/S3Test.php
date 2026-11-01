@@ -128,12 +128,13 @@ final class S3Test extends TestCase
             ['https://x.test', 'b', '', 's'],
             ['https://x.test', 'b', 'k', ''],
         ] as [$endpoint, $bucket, $key, $secret]) {
+            $refused = false;
             try {
                 new S3($endpoint, $bucket, 'auto', $key, $secret, $t);
-                self::fail("accepted $endpoint / $bucket");
             } catch (S3Exception) {
-                self::assertTrue(true);
+                $refused = true;
             }
+            self::assertTrue($refused, "accepted $endpoint / $bucket");
         }
     }
 

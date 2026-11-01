@@ -28,10 +28,11 @@ Measured on 2026-11-01, on an Apple M3 Max laptop with 64 GB of RAM and a local 
 
 | Step | Result |
 |---|---|
-| `cms:reindex`, 1,001 files, empty database | 0.47 s and 0.44 s (two runs) |
+| `cms:reindex`, 1,001 files, empty database | 0.47 s and 0.44 s (two runs); 0.38 s and 0.39 s on a repeat run after the later fixes |
 | First request after the reindex (home page, MISS) | 44 ms |
 | Later cold renders (a post, a tag page, `/blog`, a search) | 4 to 6 ms each |
 | Cached response (HIT) | 3 to 5 ms |
+| `cms:build` to a local folder, same tree (1,524 files, empty folder) | 1.5 s |
 | `cms:tick` after adding one post | 0.09 s, one changed file scanned, cache purged |
 | First requests after that tick (home, new post, tag, old post) | 4 to 5 ms each (MISS), then HIT |
 | `ab -n 500 -c 1`, cached post and home page | about 365 and 377 requests per second |
