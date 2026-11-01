@@ -12,7 +12,8 @@ namespace Kip\Cms\Seo;
  *   base        site origin without trailing slash, e.g. https://example.com
  *   site        site name
  *   description page description
- *   org         {type: Organization|Person, name: string}; the publisher
+ *   org         {type: Organization|Person, name: string, logo?: absolute URL, same_as?: list<string>}; the publisher.
+ *               The logo is `logo` (an ImageObject) on an Organization and `image` on a Person.
  *   url         absolute canonical URL of this page
  *   title, published, modified (ISO 8601), image (absolute URL)
  *   schema_type optional override for the post or docs node (ignored unless a plain type name)
@@ -104,11 +105,21 @@ final class JsonLd
         $org = is_array($in['org'] ?? null) ? $in['org'] : [];
         $type = self::str($org, 'type') === 'Person' ? 'Person' : 'Organization';
         $name = self::str($org, 'name');
+        $logo = self::str($org, 'logo');
+        $same = [];
+        foreach (is_array($org['same_as'] ?? null) ? $org['same_as'] : [] as $s) {
+            if (is_string($s) && $s !== '') {
+                $same[] = $s;
+            }
+        }
         return self::clean([
             '@type' => $type,
             '@id' => self::publisherId($in),
             'name' => $name !== '' ? $name : self::str($in, 'site'),
             'url' => self::str($in, 'base') . '/',
+            'logo' => $type === 'Organization' && $logo !== '' ? ['@type' => 'ImageObject', 'url' => $logo] : '',
+            'image' => $type === 'Person' ? $logo : '',
+            'sameAs' => array_values(array_unique($same)),
         ]);
     }
 

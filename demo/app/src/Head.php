@@ -146,7 +146,7 @@ final class Head
         $kind = (string) $d['kind'];
         return $html . JsonLd::script([
             'kind' => $kind, 'base' => $base, 'site' => $site, 'description' => $desc, 'url' => $url, 'title' => $title,
-            'org' => ['type' => $this->settings->orgType(), 'name' => $this->settings->orgName()],
+            'org' => ['type' => $this->settings->orgType(), 'name' => $this->settings->orgName(), 'logo' => $this->settings->logo(), 'same_as' => $this->settings->sameAs()],
             'published' => $published, 'modified' => $modified, 'image' => $image,
             'schema_type' => is_string($d['schema_type'] ?? null) ? $d['schema_type'] : '',
             'author' => is_array($d['author'] ?? null) ? $d['author'] : [], 'crumbs' => $crumbs,

@@ -151,4 +151,29 @@ final class JsonLdTest extends TestCase
         self::assertStringStartsWith('  <script type="application/ld+json">{', $html);
         self::assertStringEndsWith("}</script>\n", $html);
     }
+
+    public function testPublisherCarriesLogoAndSameAsWhenGiven(): void
+    {
+        $home = ['kind' => 'home', 'base' => self::BASE, 'site' => 'Demo', 'description' => 'A demo.', 'url' => self::BASE . '/'];
+        $org = ['type' => 'Organization', 'name' => 'Demo Co', 'logo' => 'https://x.test/logo.png', 'same_as' => ['https://social.test/demo', '', 7, 'https://social.test/demo']];
+        $n = self::nodes($home + ['org' => $org]);
+        self::assertSame(['@type' => 'ImageObject', 'url' => 'https://x.test/logo.png'], $n['Organization']['logo']);
+        self::assertSame(['https://social.test/demo'], $n['Organization']['sameAs']);
+
+        $solo = self::nodes($home + ['org' => ['type' => 'Person'] + $org]);
+        self::assertSame('https://x.test/logo.png', $solo['Person']['image']);
+        self::assertArrayNotHasKey('logo', $solo['Person']);
+        self::assertSame(['https://social.test/demo'], $solo['Person']['sameAs']);
+
+        $bare = self::nodes($home + ['org' => ['type' => 'Organization', 'name' => 'Demo Co']]);
+        self::assertArrayNotHasKey('logo', $bare['Organization']);
+        self::assertArrayNotHasKey('sameAs', $bare['Organization']);
+    }
+
+    public function testPublisherLinksCannotBreakOutOfTheScriptTag(): void
+    {
+        $html = JsonLd::script(self::post(['org' => ['type' => 'Organization', 'name' => 'Demo Co', 'logo' => 'https://x.test/a"></script><script>alert(1)</script>.png', 'same_as' => ['https://x.test/</script><b>']]]));
+        self::assertSame(1, substr_count($html, '</script>'), 'only the closing tag of the block itself');
+        self::assertStringNotContainsString('<b>', $html);
+    }
 }

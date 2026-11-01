@@ -54,6 +54,36 @@ final class Settings
         return $this->text('org_name', $this->name());
     }
 
+    /** Absolute http(s) logo URL for the JSON-LD publisher, or ''. */
+    public function logo(): string
+    {
+        $v = $this->all()['logo'] ?? null;
+        return is_string($v) && self::webUrl($v) ? $v : '';
+    }
+
+    /**
+     * Profile links for the JSON-LD publisher's sameAs: strings that are absolute http(s) URLs
+     * without whitespace or markup characters; anything else in the file is ignored.
+     *
+     * @return list<string>
+     */
+    public function sameAs(): array
+    {
+        $raw = $this->all()['same_as'] ?? null;
+        $out = [];
+        foreach (is_array($raw) ? $raw : [] as $v) {
+            if (is_string($v) && self::webUrl($v)) {
+                $out[] = $v;
+            }
+        }
+        return array_values(array_unique($out));
+    }
+
+    private static function webUrl(string $v): bool
+    {
+        return preg_match('#^https?://[^\\s<>"\'\\x00-\\x1f\\\\\\\\]+$#D', $v) === 1;
+    }
+
     /** The analytics beacon switch. Off unless the file says exactly true. */
     public function analytics(): bool
     {

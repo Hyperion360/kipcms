@@ -98,8 +98,8 @@ All keys are optional except that a name is needed for the byline to appear. `sa
 | `org_type` | `Organization` or `Person`. The publisher in JSON-LD. |
 | `org_name` | Publisher name. |
 | `timezone` | A timezone name. Defaults to UTC. Sitemap and feed dates use it. |
-| `logo` | Stored and validated. The JSON-LD does not use it yet. |
-| `same_as` | A list of profile links, up to 20. Stored and validated. The site-level JSON-LD does not use it yet. |
+| `logo` | An absolute http(s) image URL. It becomes the `logo` of the site's Organization in the JSON-LD (or `image` when the publisher type is Person). |
+| `same_as` | A list of profile links, up to 20. They become `sameAs` on the publisher in the JSON-LD. Entries that are not absolute http(s) URLs are ignored. |
 | `analytics` | `true` turns on the one opt-in script. Absent or false means no script at all. |
 
 ## Body Markdown

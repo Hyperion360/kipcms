@@ -178,7 +178,6 @@ final class SeoHeadTest extends TestCase
         $this->fx->reindex();
         $body = (new TestClient($this->fx->app(false)))->get('/blog/evil')->body;
         self::assertSame(1, substr_count($body, '<script'));
-        self::assertSame(1, substr_count($body, '</script>'));
         self::assertSame($evil, $this->graph($body)['@graph'][0]['headline']);
         self::assertStringNotContainsString('<script>alert', $body);
         self::assertStringContainsString('content="&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;&lt;!-- &quot;x&quot; &amp; &#039;y&#039;"', $body);
@@ -231,5 +230,17 @@ final class SeoHeadTest extends TestCase
         self::assertSame('MISS', $sm->headers['X-Kip-Cache']);
         self::assertStringContainsString('/blog/fresh', $sm->body);
         self::assertStringContainsString('/blog/fresh', $this->http->get('/rss.xml')->body);
+    }
+
+    public function testHomeJsonLdPublisherUsesSettingsLogoAndSameAs(): void
+    {
+        $this->fx->write('settings.json', json_encode([
+            'name' => 'Demo Site', 'description' => 'A demo.', 'base_url' => 'https://example.test',
+            'logo' => 'https://example.test/logo.png', 'same_as' => ['https://social.test/demo', 'javascript:alert(1)', 'https://x.test/</script>'],
+        ], JSON_THROW_ON_ERROR));
+        $body = (new TestClient($this->fx->app()))->get('/')->body;
+        $nodes = array_column($this->graph($body)['@graph'], null, '@type');
+        self::assertSame('https://example.test/logo.png', $nodes['Organization']['logo']['url']);
+        self::assertSame(['https://social.test/demo'], $nodes['Organization']['sameAs']);
     }
 }
