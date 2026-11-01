@@ -10,3 +10,4 @@ tmp/
 demo/data/
 demo/vendor/
 .kip-*.lock
+demo/public/media/

@@ -17,6 +17,7 @@ final class Fixture
     public readonly string $root;
     public readonly string $content;
     public readonly string $data;
+    public readonly string $media;
     /** Far future, so fixture mtimes are never "racy" for the indexer. */
     public int $clock = 1_900_000_000;
     private ?\PDO $pdo = null;
@@ -26,18 +27,28 @@ final class Fixture
         $this->root = sys_get_temp_dir() . '/kip-site-' . bin2hex(random_bytes(6));
         $this->content = $this->root . '/content';
         $this->data = $this->root . '/data';
+        $this->media = $this->root . '/media';
         mkdir($this->content, 0775, true);
         mkdir($this->data, 0775, true);
     }
 
-    /** @return array<string, mixed> app config pointing at this fixture; pass false to run without a page cache */
-    public function config(bool $cache = true): array
+    /**
+     * App config pointing at this fixture; pass false to run without a page cache.
+     * $extra is merged over the defaults (rate_limit, upload mover, ...).
+     *
+     * @param array<string, mixed> $extra
+     * @return array<string, mixed>
+     */
+    public function config(bool $cache = true, array $extra = []): array
     {
         $config = [
             'env' => 'prod',
             'db' => ['dsn' => 'sqlite:' . $this->data . '/cms.sqlite'],
             'content_dir' => $this->content,
             'data_dir' => $this->data,
+            'media_dir' => $this->media,
+            // move_uploaded_file() refuses files PHP did not receive over HTTP, so tests rename instead.
+            'media_mover' => static fn(string $tmp, string $dest): bool => rename($tmp, $dest),
             'app_dir' => dirname(__DIR__, 2) . '/demo/app',
             'views' => dirname(__DIR__, 2) . '/demo/app/views',
             'controller_namespace' => 'App\\Controllers\\',
@@ -45,13 +56,14 @@ final class Fixture
         if ($cache) {
             $config['cache_db'] = ['dsn' => 'sqlite:' . $this->data . '/cache.sqlite', 'ttl_seconds' => 86400, 'max_pages' => 500];
         }
-        return $config;
+        return $extra + $config;
     }
 
-    public function app(bool $cache = true): \Kip\App
+    /** @param array<string, mixed> $extra */
+    public function app(bool $cache = true, array $extra = []): \Kip\App
     {
         $boot = require dirname(__DIR__, 2) . '/demo/app/boot.php';
-        return $boot($this->config($cache));
+        return $boot($this->config($cache, $extra));
     }
 
     public function cleanup(): void

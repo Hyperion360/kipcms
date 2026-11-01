@@ -12,6 +12,8 @@ return [
     'cache_db' => ['dsn' => 'sqlite:' . $dataDir . '/cache.sqlite', 'ttl_seconds' => 86400, 'max_pages' => 2000],
     'content_dir' => $contentDir,
     'data_dir' => $dataDir,
+    // The directory that URL path /media/ maps to. Uploads land in media/YYYY/MM/ inside it.
+    'media_dir' => getenv('KIP_MEDIA_DIR') ?: __DIR__ . '/public/media',
     'app_dir' => __DIR__ . '/app',
     'views' => __DIR__ . '/app/views',
     'controller_namespace' => 'App\\Controllers\\',

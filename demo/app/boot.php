@@ -13,6 +13,7 @@ use Kip\Cms\Admin\Saver;
 use Kip\Cms\CachePurger;
 use Kip\Cms\ContentDb;
 use Kip\Cms\Indexer;
+use Kip\Cms\Media;
 use Kip\Cms\Revisions;
 use Kip\Cms\Settings;
 use Kip\Cms\Validator;
@@ -43,6 +44,14 @@ return static function (array $config, ?Session $session = null): App {
     $purger = CachePurger::fromConfig($config);
     $app->container->instance(CachePurger::class, $purger);
     $app->container->instance(\PDO::class, $pdo);
+    $mover = $config['media_mover'] ?? null;
+    $app->container->instance(Media::class, new Media(
+        $pdo,
+        (string) ($config['media_dir'] ?? $dataDir . '/media'),
+        (int) ($config['media_max_bytes'] ?? \Kip\Storage::DEFAULT_MAX_BYTES),
+        null,
+        $mover instanceof \Closure ? $mover : null,
+    ));
     $app->container->instance(Saver::class, new Saver($pdo, new Indexer($pdo, $content), $purger, $revisions, $settings, $content));
 
     // Narrow patterns first, the catch-all page slug last.

@@ -7,6 +7,7 @@ use Kip\App;
 use Kip\Cms\Admin\Controllers\AuthorsController;
 use Kip\Cms\Admin\Controllers\ContentController;
 use Kip\Cms\Admin\Controllers\DashboardController;
+use Kip\Cms\Admin\Controllers\MediaController;
 use Kip\Cms\Admin\Controllers\MembersController;
 use Kip\Cms\Admin\Controllers\PostsController;
 use Kip\Cms\Admin\Controllers\SettingsController;
@@ -29,6 +30,7 @@ final class Routes
         '/admin/cms/content/edit/pages/about',
         '/admin/cms/content/history/pages/about',
         '/admin/cms/settings',
+        '/admin/cms/media',
         '/admin/cms/members',
         '/admin/cms/members/export',
     ];
@@ -52,6 +54,8 @@ final class Routes
         '/admin/cms/content/unpublish/pages/about',
         '/admin/cms/content/restore/pages/about',
         '/admin/cms/settings/save',
+        '/admin/cms/media/upload',
+        '/admin/cms/media/alt',
     ];
 
     public static function register(App $app): void
@@ -82,6 +86,9 @@ final class Routes
         }
         $app->route('/admin/cms/settings', SettingsController::class, 'index');
         $app->route('/admin/cms/settings/save', SettingsController::class, 'save');
+        $app->route('/admin/cms/media', MediaController::class, 'index');
+        $app->route('/admin/cms/media/upload', MediaController::class, 'upload');
+        $app->route('/admin/cms/media/alt', MediaController::class, 'alt');
         $app->route('/admin/cms/members', MembersController::class, 'index');
         $app->route('/admin/cms/members/export', MembersController::class, 'export');
     }
