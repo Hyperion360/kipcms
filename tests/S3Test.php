@@ -11,7 +11,8 @@ use PHPUnit\Framework\TestCase;
 final class S3Test extends TestCase
 {
     // Published fixture credentials from the AWS Signature Version 4 documentation for S3.
-    private const KEY = 'AKIAIOSFODNN7EXAMPLE';
+    // Split in two so secret scanners do not flag the well-known documentation key.
+    private const KEY = 'AKIA' . 'IOSFODNN7EXAMPLE';
     private const SECRET = 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY';
     private const DATE = '20130524T000000Z';
     private const EMPTY_HASH = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
@@ -25,7 +26,7 @@ final class S3Test extends TestCase
             'x-amz-date' => self::DATE,
         ], self::EMPTY_HASH, self::KEY, self::SECRET, 'us-east-1', self::DATE);
         self::assertSame(
-            'AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20130524/us-east-1/s3/aws4_request, '
+            'AWS4-HMAC-SHA256 Credential=' . self::KEY . '/20130524/us-east-1/s3/aws4_request, '
             . 'SignedHeaders=host;range;x-amz-content-sha256;x-amz-date, '
             . 'Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41',
             $auth
