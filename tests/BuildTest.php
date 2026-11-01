@@ -432,4 +432,13 @@ final class BuildTest extends TestCase
         $targets = array_map(static fn(Page $p): string => $p->urlPath, $this->exporter()->enumerate());
         self::assertNotContains('/author/quiet', $targets);
     }
+
+    public function testAnAuthorWithNoPublishedPostsIs404LiveAndAbsentFromTheExport(): void
+    {
+        $live = (new TestClient($this->fx->app()))->get('/author/quiet');
+        self::assertSame(404, $live->status);
+        $targets = array_map(static fn(Page $p): string => $p->urlPath, $this->exporter()->enumerate());
+        self::assertNotContains('/author/quiet', $targets);
+        self::assertContains('/author/danilo', $targets);
+    }
 }

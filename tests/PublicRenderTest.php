@@ -96,7 +96,7 @@ final class PublicRenderTest extends TestCase
         self::assertSame(200, $author->status);
         self::assertStringContainsString('Writes things', $author->body);
         self::assertSame(3, substr_count($author->body, '<article>'));
-        self::assertSame(200, $this->http->get('/author/quiet')->status);
+        self::assertSame(404, $this->http->get('/author/quiet')->status, 'no published posts: same 404 as an empty tag');
     }
 
     public function testDocsPageHasSidebarNavWithCurrentAndPrevNext(): void
@@ -180,7 +180,7 @@ final class PublicRenderTest extends TestCase
     public function testAuthorPagePastTheLastPageIs404LikeHomeAndTags(): void
     {
         self::assertSame(200, $this->http->get('/author/danilo')->status);
-        self::assertSame(200, $this->http->get('/author/quiet')->status, 'an author with no posts still has a page 1');
+        self::assertSame(404, $this->http->get('/author/quiet')->status, 'an author with no published posts has no page, like an empty tag');
         self::assertSame(404, $this->http->get('/author/danilo/page/9')->status);
         self::assertSame(404, $this->http->get('/page/9')->status);
         self::assertSame(404, $this->http->get('/tag/cms/page/9')->status);
