@@ -136,4 +136,77 @@ final class S3Test extends TestCase
             }
         }
     }
+
+    private static function listing(array $keys, ?string $next = null): string
+    {
+        $xml = '<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><IsTruncated>' . ($next === null ? 'false' : 'true') . '</IsTruncated>';
+        foreach ($keys as $k) {
+            $xml .= '<Contents><Key>' . htmlspecialchars($k, ENT_XML1) . '</Key><Size>1</Size></Contents>';
+        }
+        return $xml . ($next === null ? '' : '<NextContinuationToken>' . $next . '</NextContinuationToken>') . '</ListBucketResult>';
+    }
+
+    public function testListKeysUsesListObjectsV2WithThePrefixAndFollowsPagination(): void
+    {
+        $t = new RecordingTransport([
+            ['status' => 200, 'headers' => [], 'body' => self::listing(['site/a.html', 'site/b&c.html'], 'tok/1=')],
+            ['status' => 200, 'headers' => [], 'body' => self::listing(['site/dir/c.html'])],
+        ]);
+        $s3 = new S3('https://s3.example.com', 'bkt', 'auto', 'k', 's', $t, true, 'site');
+        self::assertSame(['a.html', 'b&c.html', 'dir/c.html'], $s3->listKeys());
+        self::assertCount(2, $t->calls);
+        self::assertSame('GET', $t->calls[0]['method']);
+        self::assertSame('https://s3.example.com/bkt?list-type=2&prefix=site%2F', $t->calls[0]['url']);
+        self::assertSame('https://s3.example.com/bkt?continuation-token=tok%2F1%3D&list-type=2&prefix=site%2F', $t->calls[1]['url']);
+        self::assertStringContainsString('SignedHeaders=host;x-amz-content-sha256;x-amz-date', $t->calls[0]['headers']['authorization']);
+    }
+
+    public function testListKeysIgnoresKeysOutsideThePrefixAndAnErrorThrows(): void
+    {
+        $t = new RecordingTransport([
+            ['status' => 200, 'headers' => [], 'body' => self::listing(['other/x.html', 'site/ok.html', 'site/../evil'])],
+            ['status' => 403, 'headers' => [], 'body' => ''],
+        ]);
+        $s3 = new S3('https://s3.example.com', 'bkt', 'auto', 'k', 's', $t, true, 'site');
+        self::assertSame(['ok.html'], $s3->listKeys());
+        $this->expectException(S3Exception::class);
+        $this->expectExceptionMessage('KIP_E_S3_LIST');
+        $s3->listKeys();
+    }
+
+    public function testDeleteKeysPostsOneSignedDeleteObjectsRequestPerThousand(): void
+    {
+        $t = new RecordingTransport([]);
+        $s3 = new S3('https://s3.example.com', 'bkt', 'auto', 'k', 's', $t, true, 'site');
+        $keys = [];
+        for ($i = 0; $i < 1001; $i++) {
+            $keys[] = "old/$i&.html";
+        }
+        $s3->deleteKeys($keys);
+        self::assertCount(2, $t->calls);
+        self::assertSame('POST', $t->calls[0]['method']);
+        self::assertSame('https://s3.example.com/bkt?delete=', $t->calls[0]['url']);
+        self::assertSame(base64_encode(md5($t->calls[0]['body'], true)), $t->calls[0]['headers']['content-md5']);
+        self::assertSame(1000, substr_count($t->calls[0]['body'], '<Object>'));
+        self::assertStringContainsString('<Key>site/old/0&amp;.html</Key>', $t->calls[0]['body']);
+        self::assertSame(1, substr_count($t->calls[1]['body'], '<Object>'));
+    }
+
+    public function testDeleteKeysRefusesUnsafeKeysAndReportsPerKeyErrors(): void
+    {
+        $t = new RecordingTransport([['status' => 200, 'headers' => [], 'body' => '<DeleteResult><Error><Key>site/x</Key><Code>AccessDenied</Code></Error></DeleteResult>']]);
+        $s3 = new S3('https://s3.example.com', 'bkt', 'auto', 'k', 's', $t, true, 'site');
+        foreach (['', '/abs', 'a/../b', '../x'] as $bad) {
+            try {
+                $s3->deleteKeys([$bad]);
+                self::fail("accepted '$bad'");
+            } catch (S3Exception $e) {
+                self::assertStringContainsString('KIP_E_S3_DELETE', $e->getMessage());
+            }
+        }
+        self::assertSame([], $t->calls);
+        $this->expectException(S3Exception::class);
+        $this->expectExceptionMessage('AccessDenied');
+        $s3->deleteKeys(['x']);
+    }
 }

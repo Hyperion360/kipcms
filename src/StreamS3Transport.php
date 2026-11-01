@@ -29,8 +29,12 @@ final class StreamS3Transport implements S3Transport
         $fp = @fopen($url, 'rb', false, $ctx);
         $status = 0;
         $out = [];
+        $body = '';
         if ($fp !== false) {
             $wrapper = stream_get_meta_data($fp)['wrapper_data'] ?? [];
+            if ($method !== 'HEAD') {
+                $body = (string) stream_get_contents($fp, 16 * 1024 * 1024);
+            }
             fclose($fp);
             foreach (is_array($wrapper) ? $wrapper : [] as $h) {
                 if (!is_string($h)) {
@@ -48,6 +52,6 @@ final class StreamS3Transport implements S3Transport
         if ($status === 0) {
             throw new S3Exception('KIP_E_S3_HTTP: no response from ' . (string) parse_url($url, PHP_URL_HOST) . '. Check the network from this host.');
         }
-        return ['status' => $status, 'headers' => $out];
+        return ['status' => $status, 'headers' => $out, 'body' => $body];
     }
 }

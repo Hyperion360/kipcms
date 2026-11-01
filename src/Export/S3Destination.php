@@ -35,4 +35,22 @@ final class S3Destination implements Destination
         }
         return true;
     }
+
+    public function prune(array $keep, bool $dryRun): array
+    {
+        if ($keep === []) {
+            throw new BuildException('KIP_E_BUILD_PRUNE: this build produced no files, so nothing was pruned.');
+        }
+        try {
+            $keepSet = array_flip($keep);
+            $gone = array_values(array_filter($this->s3->listKeys(), static fn(string $k): bool => !isset($keepSet[$k])));
+            sort($gone, SORT_STRING);
+            if (!$dryRun && $gone !== []) {
+                $this->s3->deleteKeys($gone);
+            }
+        } catch (S3Exception $e) {
+            throw new BuildException($e->getMessage(), 0, $e);
+        }
+        return $gone;
+    }
 }

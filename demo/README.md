@@ -74,9 +74,18 @@ Before it renders anything the build checks that no two routes would write the s
     php bin/kip cms:build --out=dist --origin=https://admin.example.com
     rsync -a --delete dist/ user@host:/var/www/example.com/
 
-`--out` defaults to `dist/` next to `app/`. `--delete` removes pages you have since unpublished; the build itself never deletes anything. Without `--origin` the forms keep their relative addresses, which is right when the static files and the PHP site share one domain.
+`--out` defaults to `dist/` next to `app/`. `--delete` removes pages you have since unpublished; the build itself never deletes anything unless you pass `--prune` (see below). Without `--origin` the forms keep their relative addresses, which is right when the static files and the PHP site share one domain.
 
 Scheduled posts go live when `cms:tick` runs, so on a cron the order is `php bin/kip cms:tick`, then `cms:build`, then the rsync.
+
+### Pruning stale files
+
+By default a build only adds and updates files. Pass `--prune` to also delete every file in the destination that this build did not produce, such as the page of a post you have since unpublished. It works for a local directory and for an S3-compatible bucket (a list request, then batched delete requests). It stays inside the destination: a local prune never follows a symlink out of `--out` (a symlink is removed as a link, its target is untouched), and an S3 prune only lists and deletes under `--s3-prefix`. A build that produced no files refuses to prune.
+
+Everything under the destination that is not part of the build goes, including files you added by hand, so point `--out` at a directory the build owns. `--dry-run` renders the site, writes nothing, deletes nothing, and prints the files `--prune` would remove:
+
+    php bin/kip cms:build --out=dist --dry-run
+    php bin/kip cms:build --out=dist --prune
 
 ### Cloudflare R2 with Pages
 

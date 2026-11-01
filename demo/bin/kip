@@ -186,6 +186,7 @@ switch ($argv[1] ?? '') {
     case 'cms:build':
         // php bin/kip cms:build [--out=DIR] [--origin=URL] [--assets=DIR]
         // php bin/kip cms:build --s3-bucket=NAME --s3-endpoint=URL [--s3-region=R] [--s3-prefix=P] [--s3-virtual-host] [--origin=URL]
+        // Add --prune to delete files the build no longer produces, --dry-run to list them without writing or deleting.
         // S3 credentials come from the environment only: KIP_S3_ACCESS_KEY_ID and KIP_S3_SECRET_ACCESS_KEY
         // (AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are read when those are unset).
         $flags = [];
@@ -197,14 +198,15 @@ switch ($argv[1] ?? '') {
             [$k, $v] = array_pad(explode('=', substr($a, 2), 2), 2, '');
             $flags[$k] = $v;
         }
-        $usage = "Usage: php bin/kip cms:build [--out=DIR] [--origin=https://origin.example.com] [--assets=DIR]\n"
+        $usage = "Usage: php bin/kip cms:build [--out=DIR] [--origin=https://origin.example.com] [--assets=DIR] [--prune] [--dry-run]\n"
             . "       php bin/kip cms:build --s3-bucket=NAME --s3-endpoint=https://... [--s3-region=us-east-1] [--s3-prefix=P] [--s3-virtual-host] [--origin=URL]\n"
             . "S3 credentials: set KIP_S3_ACCESS_KEY_ID and KIP_S3_SECRET_ACCESS_KEY in the environment (never on the command line).\n";
-        $known = ['out', 'origin', 'assets', 's3-bucket', 's3-endpoint', 's3-region', 's3-prefix', 's3-virtual-host'];
+        $known = ['out', 'origin', 'assets', 's3-bucket', 's3-endpoint', 's3-region', 's3-prefix', 's3-virtual-host', 'prune', 'dry-run'];
         $toS3 = array_key_exists('s3-bucket', $flags) || array_key_exists('s3-endpoint', $flags);
         if (array_diff_key($flags, array_flip($known)) !== []
             || ($toS3 && (($flags['s3-bucket'] ?? '') === '' || ($flags['s3-endpoint'] ?? '') === '' || array_key_exists('out', $flags)))
             || (!$toS3 && array_intersect_key($flags, array_flip(['s3-region', 's3-prefix', 's3-virtual-host'])) !== [])
+            || (($flags['prune'] ?? '') !== '' || ($flags['dry-run'] ?? '') !== '')
         ) {
             fwrite(STDERR, $usage);
             exit(2);
@@ -239,7 +241,7 @@ switch ($argv[1] ?? '') {
                 $destination = new Kip\Cms\Export\LocalDestination($out);
                 $where = $out;
             }
-            $report = $exporter->build($destination);
+            $report = $exporter->build($destination, array_key_exists('prune', $flags), array_key_exists('dry-run', $flags));
         } catch (Kip\Cms\Export\BuildException | Kip\Cms\S3Exception $e) {
             fwrite(STDERR, 'Build failed: ' . $e->getMessage() . "\n");
             exit(1);
@@ -247,7 +249,18 @@ switch ($argv[1] ?? '') {
         foreach ($report->warnings as $w) {
             fwrite(STDERR, "Note: $w\n");
         }
+        $n = count($report->pruned);
+        if ($report->dryRun) {
+            fwrite(STDOUT, sprintf("Dry run: nothing written or deleted. Would delete %d %s from %s%s\n", $n, $n === 1 ? 'file' : 'files', $where, $n === 0 ? '.' : ':'));
+            foreach ($report->pruned as $t) {
+                fwrite(STDOUT, "  $t\n");
+            }
+            exit(0);
+        }
         fwrite(STDOUT, sprintf("Built %d files into %s: %d written, %d unchanged.\n", $report->total(), $where, count($report->written), $report->skipped));
+        if (array_key_exists('prune', $flags)) {
+            fwrite(STDOUT, sprintf("Deleted %d stale %s.\n", $n, $n === 1 ? 'file' : 'files'));
+        }
         exit(0);
 
     case 'cms:new':

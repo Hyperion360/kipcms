@@ -235,10 +235,23 @@ final class Exporter
         return new BuildReport($written, $skipped, $this->warnings);
     }
 
-    public function build(Destination $to): BuildReport
+    /**
+     * Enumerate, render, publish. With $prune the destination then drops every file this build
+     * does not produce; with $dryRun nothing is written or deleted and the report lists what a
+     * prune would remove.
+     */
+    public function build(Destination $to, bool $prune = false, bool $dryRun = false): BuildReport
     {
-        $pages = $this->enumerate();
-        return $this->publish($this->render($pages), $to);
+        $files = $this->render($this->enumerate());
+        $keep = array_map(static fn(File $f): string => $f->target, $files);
+        if ($dryRun) {
+            return new BuildReport([], 0, $this->warnings, $to->prune($keep, true), true);
+        }
+        $report = $this->publish($files, $to);
+        if (!$prune) {
+            return $report;
+        }
+        return new BuildReport($report->written, $report->skipped, $report->warnings, $to->prune($keep, false));
     }
 
     /** The _redirects text: one "from to status" line per stored redirect, minus rows a live page shadows. */
