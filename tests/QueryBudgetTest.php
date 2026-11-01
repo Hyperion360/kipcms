@@ -45,6 +45,7 @@ final class QueryBudgetTest extends TestCase
             'author' => ['author', Query::authorSql('danilo', 1)],
             'docs page' => ['docs', Query::docsPageSql('guide', 'install')],
             'docs sidebar' => ['sidebar', Query::docsSidebarSql()],
+            'rss' => ['rss', Query::rssSql()],
         ];
     }
 
@@ -83,6 +84,8 @@ final class QueryBudgetTest extends TestCase
             'docs page' => fn() => $query->docsPage('guide', 'install'),
             'docs sidebar' => fn() => $query->docsSidebar(),
             'search' => fn() => $query->search('zebra'),
+            'sitemap' => fn() => $query->sitemapRows(),
+            'rss' => fn() => $query->rssPosts(),
         ];
         foreach ($calls as $label => $call) {
             $this->seen = [];

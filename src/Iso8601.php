@@ -52,4 +52,23 @@ final class Iso8601
         );
         return $dt === false ? null : $dt;
     }
+
+    /**
+     * The instant of a valid ISO 8601 value written in the given timezone
+     * (RFC 3339 / ISO 8601 with offset), or null when the value is invalid.
+     * An unknown timezone name falls back to UTC.
+     */
+    public static function inZone(string $value, string $timezone): ?string
+    {
+        $dt = self::parse($value);
+        if ($dt === null) {
+            return null;
+        }
+        try {
+            $zone = new \DateTimeZone($timezone);
+        } catch (\Exception) {
+            $zone = new \DateTimeZone('UTC');
+        }
+        return $dt->setTimezone($zone)->format('c');
+    }
 }

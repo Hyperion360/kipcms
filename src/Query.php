@@ -28,6 +28,7 @@ final class Query
     public const PER_PAGE = 10;
     public const RELATED = 3;
     public const SEARCH_LIMIT = 20;
+    public const RSS_LIMIT = 20;
 
     private const LIST_COLUMNS = 'ci.slug, ci.title, ci.summary, ci.author, a.name AS author_name, ci.published_at, ci.published_at_utc';
 
@@ -83,6 +84,54 @@ final class Query
               ORDER BY ci.published_at_utc DESC, ci.path
               LIMIT ? OFFSET ?",
             [self::PER_PAGE + 1, (max(1, $page) - 1) * self::PER_PAGE],
+        ];
+    }
+
+    /**
+     * Every public, indexable URL's inputs in one statement: content rows plus
+     * the tag and author listings that have at least one indexable post. The
+     * content leg searches idx_content_feed; the other two read each row of
+     * their index once, which a full enumeration cannot avoid.
+     *
+     * @return array{0: string, 1: list<mixed>}
+     */
+    public static function sitemapSql(): array
+    {
+        return [
+            "SELECT 'content' AS kind, type AS a, slug AS b, docs_section AS c, updated_at AS lastmod, published_at_utc AS pub
+               FROM content_index
+              WHERE type IN ('post', 'page', 'docs') AND status = 'published' AND noindex = 0
+             UNION ALL
+             SELECT 'tag', t.tag, '', '', '', MAX(ci.published_at_utc)
+               FROM content_tags t
+               CROSS JOIN content_index ci ON ci.path = t.path
+              WHERE ci.type = 'post' AND ci.status = 'published' AND ci.noindex = 0
+              GROUP BY t.tag
+             UNION ALL
+             SELECT 'author', author, '', '', '', MAX(published_at_utc)
+               FROM content_index
+              WHERE type = 'post' AND status = 'published' AND noindex = 0 AND author != ''
+              GROUP BY author",
+            [],
+        ];
+    }
+
+    /**
+     * The newest indexable posts with their full body, for the RSS feed.
+     *
+     * @return array{0: string, 1: list<mixed>}
+     */
+    public static function rssSql(int $limit = self::RSS_LIMIT): array
+    {
+        return [
+            "SELECT ci.slug, ci.title, ci.summary, a.name AS author_name, ci.published_at_utc, h.html
+               FROM content_index ci
+               JOIN content_html h ON h.path = ci.path
+               LEFT JOIN authors a ON a.id = ci.author
+              WHERE ci.type = 'post' AND ci.status = 'published' AND ci.noindex = 0
+              ORDER BY ci.published_at_utc DESC, ci.path
+              LIMIT ?",
+            [$limit],
         ];
     }
 
@@ -204,6 +253,18 @@ final class Query
     public function page(string $slug): ?array
     {
         return $this->db->one(...self::pageSql($slug));
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function sitemapRows(): array
+    {
+        return $this->db->all(...self::sitemapSql());
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function rssPosts(): array
+    {
+        return $this->db->all(...self::rssSql());
     }
 
     /** @return array{posts: list<array<string, mixed>>, hasNext: bool} */
