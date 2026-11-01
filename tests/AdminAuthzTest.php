@@ -54,6 +54,31 @@ final class AdminAuthzTest extends TestCase
         }
     }
 
+    public function testAnonymousHeadOnAnAdminScreenIsTheSame404(): void
+    {
+        foreach (Routes::GET as $path) {
+            $r = $this->client(null)->request('HEAD', $path);
+            self::assertSame(404, $r->status, $path);
+            self::assertArrayNotHasKey('Allow', $r->headers, $path);
+        }
+    }
+
+    /**
+     * The one remaining difference, pinned so docs/security.md stays true. The admin cannot use #[Auth]
+     * (which would make guest_verb_mismatch_as_404 apply) because #[Auth] answers a guest on the right verb
+     * with a redirect to the login page, which would replace the 404 every stranger gets today. So PATCH
+     * and OPTIONS, which no route attribute declares, still get the router's 405 on a real admin address.
+     */
+    public function testPatchAndOptionsStillGetTheRouters405OnARealAdminAddress(): void
+    {
+        foreach (['PATCH', 'OPTIONS'] as $verb) {
+            $real = $this->client(null)->request($verb, '/admin/cms/posts');
+            self::assertSame(405, $real->status, $verb);
+            self::assertArrayHasKey('Allow', $real->headers, $verb);
+            self::assertSame(404, $this->client(null)->request($verb, '/nothing-here.html')->status, $verb);
+        }
+    }
+
     public function testAnAdminGetsA405ForAWrongVerbOnARealScreen(): void
     {
         $r = $this->client(true)->request('DELETE', '/admin/cms/posts');
