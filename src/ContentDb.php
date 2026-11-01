@@ -62,6 +62,10 @@ final class ContentDb
     /** Adds columns that CREATE TABLE IF NOT EXISTS cannot add to a database made by an older build. */
     private static function upgrade(\PDO $db): void
     {
+        $content = array_column($db->query('PRAGMA table_info(content_index)')->fetchAll(), 'name');
+        if (!in_array('body_hash', $content, true)) {
+            $db->exec("ALTER TABLE content_index ADD COLUMN body_hash TEXT NOT NULL DEFAULT ''");
+        }
         $cols = array_column($db->query('PRAGMA table_info(revisions)')->fetchAll(), 'name');
         if (!in_array('reason', $cols, true)) {
             $db->exec("ALTER TABLE revisions ADD COLUMN reason TEXT NOT NULL DEFAULT 'save'");
@@ -88,6 +92,7 @@ CREATE TABLE IF NOT EXISTS content_index (
   file_hash TEXT NOT NULL,
   file_mtime INTEGER NOT NULL,
   file_size INTEGER NOT NULL DEFAULT 0,
+  body_hash TEXT NOT NULL DEFAULT '',
   indexed_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_content_feed ON content_index(type, status, published_at_utc DESC);

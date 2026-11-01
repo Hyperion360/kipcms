@@ -16,8 +16,16 @@ final class Indexer
     /** @var \Closure(): int */
     private readonly \Closure $clock;
     private readonly Redirects $redirects;
-    /** @var array<string, string> file hash => public URL of a published file that vanished in this pass, to spot a move */
+    /**
+     * Keys that could identify a published file that vanished in this pass, so a move to a new path
+     * (possibly with a new slug) is spotted: "h:" + file hash, "i:" + frontmatter id, "b:" + body hash.
+     * The value is the old public URL, or null when two vanished files share the key (too ambiguous to use).
+     *
+     * @var array<string, string|null>
+     */
     private array $vanished = [];
+    /** A body shorter than this is too generic to say two files are the same document. */
+    private const MIN_BODY_BYTES = 40;
 
     /**
      * @param (\Closure(): int)|null $clock unix seconds; injectable for tests
@@ -31,7 +39,11 @@ final class Indexer
         $this->redirects = new Redirects($db, null, $this->clock);
     }
 
-    /** Index (or remove) one file, given its path relative to the content directory. */
+    /**
+     * Index (or remove) one file, given its path relative to the content directory. Files that
+     * lost a slug collision to this one are looked at again right away: the winner may have been
+     * deleted or given another slug, which frees the slug for the loser.
+     */
     public function indexFile(string $relPath): IndexReport
     {
         $report = new IndexReport();
@@ -40,14 +52,18 @@ final class Indexer
             $this->process($relPath, $report);
             $collisions = $this->storedCollisions();
             unset($collisions[$relPath]);
-            // a winner that stopped existing no longer blocks anyone
+            $losers = [];
             foreach ($collisions as $loser => $winner) {
-                if ($winner === $relPath && !$this->isIndexed($relPath)) {
+                if ($winner === $relPath) {
+                    $losers[] = $loser;
                     unset($collisions[$loser]);
                 }
             }
-            $collisions = $report->collisions + $collisions;
-            $this->saveCollisions($collisions);
+            sort($losers, SORT_STRING);
+            foreach ($losers as $loser) {
+                $this->process($loser, $report);
+            }
+            $this->saveCollisions($report->collisions + $collisions);
         });
         return $report;
     }
@@ -273,8 +289,8 @@ final class Indexer
         $old = null;
         if ($before !== null && ($before['status'] ?? '') === 'published') {
             $old = Redirects::urlFor((string) $before['type'], (string) $before['slug'], (string) ($before['docs_section'] ?? ''));
-        } elseif ($before === null && isset($this->vanished[$hash])) {
-            $old = $this->vanished[$hash];
+        } elseif ($before === null) {
+            $old = $this->claimVanished($doc, $hash);
         }
         $candidates = [];
         if ($old !== null && $old !== $url) {
@@ -300,15 +316,71 @@ final class Indexer
         }
     }
 
-    /** Before a vanished published file's rows are deleted, remember its URL under its content hash. */
+    /** Before a vanished published file's rows are deleted, remember its URL under every key that could identify it later. */
     private function rememberVanished(string $path): void
     {
-        $st = $this->db->prepare("SELECT type, slug, docs_section, file_hash FROM content_index WHERE path = ? AND status = 'published'");
+        $st = $this->db->prepare("SELECT type, slug, docs_section, file_hash, body_hash, meta FROM content_index WHERE path = ? AND status = 'published'");
         $st->execute([$path]);
         $row = $st->fetch();
-        if (is_array($row)) {
-            $this->vanished[(string) $row['file_hash']] = Redirects::urlFor((string) $row['type'], (string) $row['slug'], (string) ($row['docs_section'] ?? ''));
+        if (!is_array($row)) {
+            return;
         }
+        $url = Redirects::urlFor((string) $row['type'], (string) $row['slug'], (string) ($row['docs_section'] ?? ''));
+        $meta = json_decode((string) $row['meta'], true);
+        $keys = ['h:' . $row['file_hash']];
+        $id = is_array($meta) ? self::stableId($meta) : '';
+        if ($id !== '') {
+            $keys[] = 'i:' . $id;
+        }
+        if ((string) $row['body_hash'] !== '') {
+            $keys[] = 'b:' . $row['body_hash'];
+        }
+        foreach ($keys as $k) {
+            $this->vanished[$k] = array_key_exists($k, $this->vanished) && $this->vanished[$k] !== $url ? null : $url;
+        }
+    }
+
+    /**
+     * The author-chosen `id` frontmatter value that survives a move and a slug change, or empty.
+     *
+     * @param array<array-key, mixed> $meta
+     */
+    private static function stableId(array $meta): string
+    {
+        $id = $meta['id'] ?? null;
+        return is_string($id) || is_int($id) ? trim((string) $id) : '';
+    }
+
+    /**
+     * The old URL of a vanished file this new file continues, or null. Tried in order: identical bytes
+     * (a plain move), the same `id` value, then an identical body of real length. A key two vanished
+     * files share is ignored, and a match is used once, so a split or merge never guesses.
+     */
+    private function claimVanished(Document $doc, string $hash): ?string
+    {
+        $id = self::stableId($doc->meta);
+        $keys = ['h:' . $hash];
+        if ($id !== '') {
+            $keys[] = 'i:' . $id;
+        }
+        if (strlen(trim($doc->body)) >= self::MIN_BODY_BYTES) {
+            $keys[] = 'b:' . hash('sha256', $doc->body);
+        }
+        foreach ($keys as $k) {
+            if (array_key_exists($k, $this->vanished)) {
+                $url = $this->vanished[$k];
+                if ($url === null) {
+                    return null;
+                }
+                foreach ($this->vanished as $other => $u) {
+                    if ($u === $url) {
+                        unset($this->vanished[$other]);
+                    }
+                }
+                return $url;
+            }
+        }
+        return null;
     }
 
     private function writeContent(string $rel, Document $d, string $type, string $status, string $slug, string $hash, int $mtime, int $size, string $now): void
@@ -320,17 +392,17 @@ final class Indexer
         $title = $str($m['title'] ?? null);
         $summary = $str($m['summary'] ?? null);
         $this->db->prepare(
-            'INSERT INTO content_index (path, type, status, slug, title, summary, author, published_at, published_at_utc, updated_at, og_image, noindex, docs_section, docs_order, meta, file_hash, file_mtime, file_size, indexed_at)
-             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            'INSERT INTO content_index (path, type, status, slug, title, summary, author, published_at, published_at_utc, updated_at, og_image, noindex, docs_section, docs_order, meta, file_hash, file_mtime, file_size, body_hash, indexed_at)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
              ON CONFLICT(path) DO UPDATE SET type=excluded.type, status=excluded.status, slug=excluded.slug, title=excluded.title, summary=excluded.summary, author=excluded.author,
                published_at=excluded.published_at, published_at_utc=excluded.published_at_utc, updated_at=excluded.updated_at, og_image=excluded.og_image, noindex=excluded.noindex,
                docs_section=excluded.docs_section, docs_order=excluded.docs_order, meta=excluded.meta, file_hash=excluded.file_hash, file_mtime=excluded.file_mtime,
-               file_size=excluded.file_size, indexed_at=excluded.indexed_at',
+               file_size=excluded.file_size, body_hash=excluded.body_hash, indexed_at=excluded.indexed_at',
         )->execute([
             $rel, $type, $status, $slug, $title, $summary, $str($m['author'] ?? null), $published,
             $published === '' ? '' : (Iso8601::toUtc($published) ?? ''), $str($m['updated_at'] ?? null), $str($m['og_image'] ?? null),
             ($m['noindex'] ?? false) === true ? 1 : 0, $str($docs['section'] ?? null), is_int($docs['order'] ?? null) ? $docs['order'] : 0,
-            $this->json($m), $hash, $mtime, $size, $now,
+            $this->json($m), $hash, $mtime, $size, hash('sha256', $d->body), $now,
         ]);
         $rowid = (int) $this->db->query('SELECT rowid FROM content_index WHERE path = ' . $this->db->quote($rel))->fetchColumn();
 
@@ -380,13 +452,6 @@ final class Indexer
             $had = $had || $s->rowCount() > 0;
         }
         return $had;
-    }
-
-    private function isIndexed(string $path): bool
-    {
-        $st = $this->db->prepare('SELECT 1 FROM content_index WHERE path = ?');
-        $st->execute([$path]);
-        return $st->fetchColumn() !== false;
     }
 
     /**

@@ -114,7 +114,10 @@ final class Tick
                 }
             }
             $report->settingsChanged = $this->purger->syncSettings($this->db, $this->settings);
-            if ($changed) {
+            if ($scan->redirects !== []) {
+                // A new redirect row can change what any path answers, including pages no content table tags.
+                $this->purger->purgeAll();
+            } elseif ($changed) {
                 $this->purger->purgeContent();
             }
             if ($pending) {
