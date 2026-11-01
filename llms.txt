@@ -52,7 +52,7 @@ Frontmatter keys (grammar: `key: value`, inline lists `[a, b]`, one nesting leve
     tags                     list of slugs, max 8, no duplicates
     series                   string; filter in Content Performance
     content_creation_method  written | programmatic | hybrid
-    search_term_targets      list; preserved, not read in v1
+    search_term_targets      list of query strings; shown with Search Console numbers in admin performance, noted by cms:validate
     canonical                absolute http(s) URL
     aliases                  list of old paths that redirect here
     noindex                  true | false; leaves the page out of sitemap and feed, adds robots noindex

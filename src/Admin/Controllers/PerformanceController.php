@@ -39,6 +39,7 @@ final class PerformanceController
             'nav' => 'performance',
             'filters' => $filters,
             'options' => $this->performance->options(),
+            'targets' => $this->performance->targets(),
             'status' => $this->performance->status(gmdate('Y-m-d', time() - 86400)),
         ] + $data);
     }

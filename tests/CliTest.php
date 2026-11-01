@@ -250,6 +250,19 @@ final class CliTest extends TestCase
         self::assertStringContainsString('No validation problems.', $out);
     }
 
+    public function testValidateNotesATargetSearchConsoleHasNeverReported(): void
+    {
+        $this->cleanSite();
+        $this->fx->write('posts/2026-10-30-targeted.md', $this->fx->post('Targeted', '2026-10-30T09:00:00Z', "search_term_targets: [never seen]\n"));
+        $this->kip('cms:reindex');
+        $pdo = $this->fx->pdo();
+        $pdo->exec("INSERT INTO gsc_queries (snapshot_date, query, clicks, impressions, position) VALUES ('2026-10-31', 'something else', 1, 2, 3.0)");
+        [$code, $out] = $this->kip('cms:validate');
+        self::assertSame(0, $code, 'a note never fails the check: ' . $out);
+        self::assertStringContainsString('No validation problems.', $out);
+        self::assertStringContainsString("Note: /blog/targeted targets the search term 'never seen'", $out);
+    }
+
     public function testSitemapCommandCountsUrlsAndClearsTheCachedSitemap(): void
     {
         $this->fx->write('settings.json', '{"name":"S","base_url":"https://example.test"}');

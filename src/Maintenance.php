@@ -37,6 +37,17 @@ final class Maintenance
         return (new Validator($this->db))->validateAll($this->indexer->documents(), $now);
     }
 
+    /**
+     * Non-blocking notes after validation: search_term_targets that Search Console has never
+     * reported a query for. They never change the validate exit code.
+     *
+     * @return list<string>
+     */
+    public function notes(): array
+    {
+        return (new Performance($this->db))->unresolvedTargets();
+    }
+
     public function reindex(): IndexReport
     {
         $report = $this->indexer->rebuild();

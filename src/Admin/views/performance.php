@@ -55,5 +55,28 @@ $sign = static fn(int $n): string => ($n > 0 ? '+' : '') . $n;
   <?php endif; ?>
 <?php endforeach; ?>
 
+<h2>Search term targets</h2>
+<?php if ($targets === []): ?>
+  <p class="kip-lede">No page lists a <code>search_term_targets</code> entry yet, or no query data is stored. Query numbers are site-wide, so each row shows how the whole site does for the term, not what that page earned.</p>
+<?php else: ?>
+  <p class="kip-lede">Each term is the query a page is written to win, with the site's numbers for it over the same window. Search Console query data is site-wide, so a term shared by two pages shows the same numbers on both.</p>
+  <div class="kip-tablewrap">
+    <table>
+      <thead><tr><th scope="col">Page</th><th scope="col">Target term</th><th scope="col">Clicks</th><th scope="col">Impressions</th><th scope="col">Avg position</th></tr></thead>
+      <tbody>
+      <?php foreach ($targets as $t): ?>
+        <tr>
+          <td><a href="<?= $this->e($t['url']) ?>"><?= $this->e($t['title']) ?></a></td>
+          <td><?= $this->e($t['term']) ?><?= $t['seen'] ? '' : ' (never reported)' ?></td>
+          <td><?= (int) $t['clicks'] ?></td>
+          <td><?= (int) $t['impressions'] ?></td>
+          <td><?= $t['position'] === null ? '-' : $this->e(number_format((float) $t['position'], 1)) ?></td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+<?php endif; ?>
+
 <h2>When a page keeps losing</h2>
 <p class="kip-lede">A page that keeps declining and has no reason to exist is a kill signal. Remove or merge it, then point its old address at the best replacement so readers and search engines follow: <code>php bin/kip cms:redirect /old-address /new-address --reason=kill-signal</code>. Redirects are permanent (301) by default and the page cache is cleared for you.</p>

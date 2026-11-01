@@ -71,6 +71,9 @@ switch ($argv[1] ?? '') {
                 fwrite(STDOUT, sprintf("  ... and %d more\n", $v->hidden()));
             }
         }
+        foreach ($m->notes() as $note) {
+            fwrite(STDOUT, "Note: $note\n");
+        }
         exit($v->isEmpty() && $r->errors === [] ? 0 : 1);
 
     case 'cms:sitemap':

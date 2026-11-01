@@ -74,6 +74,71 @@ final class Performance
         ];
     }
 
+    /**
+     * Each published page's search_term_targets joined to the stored Search Console query numbers
+     * for the latest window. Query data is site-wide (Search Console rows here carry no page), so a
+     * term's numbers show how the whole site does for it, not what this page earned. Matching is
+     * case-insensitive on the trimmed term. Non-string entries are ignored.
+     *
+     * @return list<array{title: string, url: string, term: string, clicks: int, impressions: int, position: float|null, seen: bool}>
+     */
+    public function targets(): array
+    {
+        $anchor = $this->db->query('SELECT MAX(snapshot_date) FROM gsc_queries')->fetchColumn();
+        if (!is_string($anchor)) {
+            return [];
+        }
+        $w = self::WINDOW_DAYS;
+        $now = $this->db->prepare("SELECT COALESCE(SUM(clicks), 0) AS clicks, COALESCE(SUM(impressions), 0) AS impressions,
+                                          COALESCE(SUM(position * impressions), 0) AS weight
+                                     FROM gsc_queries WHERE lower(trim(query)) = ? AND snapshot_date > date(?, '-$w days') AND snapshot_date <= ?");
+        $ever = $this->db->prepare('SELECT 1 FROM gsc_queries WHERE lower(trim(query)) = ? LIMIT 1');
+        $pages = $this->db->query("SELECT ci.title, " . self::URL . " AS url, json_extract(ci.meta, '\$.search_term_targets') AS targets
+                                     FROM content_index ci
+                                    WHERE ci.status = 'published' AND json_type(ci.meta, '\$.search_term_targets') = 'array' ORDER BY ci.path")->fetchAll();
+        $out = [];
+        foreach ($pages as $page) {
+            $list = json_decode((string) $page['targets'], true);
+            foreach (is_array($list) ? $list : [] as $raw) {
+                $term = is_string($raw) ? mb_strtolower(trim($raw)) : '';
+                if ($term === '') {
+                    continue;
+                }
+                $now->execute([$term, $anchor, $anchor]);
+                $sum = $now->fetch();
+                $ever->execute([$term]);
+                $impressions = (int) $sum['impressions'];
+                $out[] = [
+                    'title' => (string) $page['title'],
+                    'url' => (string) $page['url'],
+                    'term' => $term,
+                    'clicks' => (int) $sum['clicks'],
+                    'impressions' => $impressions,
+                    'position' => $impressions > 0 ? (float) $sum['weight'] / $impressions : null,
+                    'seen' => $ever->fetchColumn() !== false,
+                ];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Plain-language notes for targets Search Console has never reported a query for. Empty until
+     * some Search Console data is stored, since before that nothing can be said about any term.
+     *
+     * @return list<string>
+     */
+    public function unresolvedTargets(): array
+    {
+        $notes = [];
+        foreach ($this->targets() as $t) {
+            if (!$t['seen']) {
+                $notes[] = "{$t['url']} targets the search term '{$t['term']}', which Search Console has never reported a query for.";
+            }
+        }
+        return $notes;
+    }
+
     /** @return array{methods: list<string>, series: list<string>, tags: list<string>} the values a filter can take */
     public function options(): array
     {

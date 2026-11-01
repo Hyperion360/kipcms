@@ -42,7 +42,7 @@ The folders are a convention. What decides how a file is treated is its `type` k
 | `tags` | list of slugs | Up to eight, no duplicates, each lowercase letters, digits, and hyphens. |
 | `series` | string | Kept with the page. |
 | `content_creation_method` | `written`, `programmatic`, `hybrid` | Used to filter the analytics and the Content Performance screen. |
-| `search_term_targets` | list | Kept with the file. Nothing reads it in v1. |
+| `search_term_targets` | list | The queries this page is written to win. Strings only; matched case-insensitively. The Content Performance screen lists each one with the site's Search Console clicks, impressions and position for it, and `cms:validate` notes any term Search Console has never reported. Query data is site-wide, so it is not per page. |
 | `canonical` | absolute URL | Overrides the canonical link. Must start with `http://` or `https://`. |
 | `aliases` | list of paths | Old addresses that should redirect to this page. |
 | `noindex` | `true` or `false` | Adds a robots `noindex` tag and leaves the page out of the sitemap and the feed. |
