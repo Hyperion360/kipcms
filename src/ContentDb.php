@@ -142,6 +142,16 @@ CREATE INDEX IF NOT EXISTS idx_login_attempts_email_time ON login_attempts (emai
 CREATE INDEX IF NOT EXISTS idx_login_attempts_ip_time ON login_attempts (ip, julianday(attempted_at));
 CREATE INDEX IF NOT EXISTS idx_login_attempts_time ON login_attempts (julianday(attempted_at));
 
+-- The framework's fixed-window limiter counts here (Kip\RateLimit). Same shape as its own migration.
+CREATE TABLE IF NOT EXISTS rate_limits (
+  prefix TEXT NOT NULL,
+  ip TEXT NOT NULL,
+  window_start INTEGER NOT NULL,
+  hits INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (prefix, ip, window_start)
+);
+CREATE INDEX IF NOT EXISTS idx_rate_limits_window ON rate_limits (window_start);
+
 CREATE TABLE IF NOT EXISTS media_index (
   path TEXT PRIMARY KEY,
   mime TEXT NOT NULL, bytes INTEGER NOT NULL,

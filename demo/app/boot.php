@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Controllers\AuthController;
 use App\Controllers\BlogController;
 use App\Controllers\DocsController;
+use App\Controllers\MembersController;
 use App\Controllers\PageController;
 use App\Controllers\SearchController;
 use App\Controllers\SeoController;
@@ -14,6 +15,7 @@ use Kip\Cms\CachePurger;
 use Kip\Cms\ContentDb;
 use Kip\Cms\Indexer;
 use Kip\Cms\Media;
+use Kip\Cms\Members;
 use Kip\Cms\Revisions;
 use Kip\Cms\Settings;
 use Kip\Cms\Validator;
@@ -52,6 +54,7 @@ return static function (array $config, ?Session $session = null): App {
         null,
         $mover instanceof \Closure ? $mover : null,
     ));
+    $app->container->instance(Members::class, new Members($pdo));
     $app->container->instance(Saver::class, new Saver($pdo, new Indexer($pdo, $content), $purger, $revisions, $settings, $content));
 
     // Narrow patterns first, the catch-all page slug last.
@@ -59,6 +62,7 @@ return static function (array $config, ?Session $session = null): App {
     $app->route('/auth/attempt', AuthController::class, 'attempt');
     $app->route('/auth/logout', AuthController::class, 'logout');
     AdminRoutes::register($app);
+    $app->route('/members/join', MembersController::class, 'join');
     $app->route('/', BlogController::class, 'home');
     $app->route('/blog', BlogController::class, 'home');
     $app->route('/blog/<slug>', BlogController::class, 'show');

@@ -1,0 +1,40 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Frame;
+use Kip\Cms\Members;
+use Kip\Http\Request;
+use Kip\Http\Response;
+use Kip\Routing\Post;
+use Kip\View;
+
+/**
+ * The public email-capture form. A guest action: the framework's same-origin check rejects
+ * cross-site posts, and the rate_limit entry for "members" caps attempts per address.
+ * The form carries no per-visitor token because post pages are served from a shared cache.
+ */
+final class MembersController
+{
+    public function __construct(
+        private readonly Members $members,
+        private readonly View $view,
+        private readonly Frame $frame,
+        private readonly Request $request,
+    ) {
+    }
+
+    #[Post]
+    public function join(): Response
+    {
+        $email = $this->request->postStr('email');
+        $added = $this->members->add($email, $this->request->postStr('source'), $this->request->ip);
+        $seo = ['kind' => 'none', 'title' => 'Subscribe', 'noindex' => true, 'no_canonical' => true];
+        if ($added === null) {
+            return new Response($this->view->render('members/join', $this->frame->with('Subscribe', ['ok' => false, 'email' => trim($email)], $seo)), 422);
+        }
+        // A repeat gets the same page as a first signup, so the form cannot be used to probe the list.
+        return new Response($this->view->render('members/join', $this->frame->with('Thanks', ['ok' => true, 'email' => ''], $seo)));
+    }
+}

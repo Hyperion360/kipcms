@@ -11,6 +11,10 @@
   </p>
 <?php endif; ?>
 </article>
+<section aria-labelledby="join-h">
+  <h2 id="join-h">Stay in the loop</h2>
+<?= $this->render('members/_form', ['source' => $path ?? '']) ?>
+</section>
 <?php if ($post['related'] !== []): ?>
 <aside aria-label="Related posts">
   <h2>Related Posts</h2>
