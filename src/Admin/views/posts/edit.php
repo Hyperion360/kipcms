@@ -7,7 +7,7 @@ $publishedAt = is_string($meta['published_at'] ?? null) ? $meta['published_at'] 
     <h1>Edit <?= $type === 'docs' ? 'docs page' : $this->e($type) ?></h1>
     <p class="kip-lede">
       <span class="kip-chip kip-chip-<?= $this->e($status) ?>"><?= $this->e($status) ?></span>
-      <?php if ($publishedAt !== ''): ?> Published <?= $this->e($publishedAt) ?>.<?php endif; ?>
+      <?php if ($publishedAt !== ''): ?> <?= $status === 'scheduled' ? 'Goes live' : 'Published' ?> <?= $this->e($publishedAt) ?>.<?php endif; ?>
       <?php if ($status === 'published' && $live !== ''): ?> <a href="<?= $this->e($live) ?>" target="_blank" rel="noopener">View live</a><?php endif; ?>
     </p>
   </div>
@@ -61,10 +61,24 @@ $publishedAt = is_string($meta['published_at'] ?? null) ? $meta['published_at'] 
     <textarea name="body" rows="20">
 <?= $this->e($doc->body) ?></textarea>
   </label>
+  <?php if ($status !== 'published'): ?>
+  <label class="kip-field">Schedule for
+    <input type="datetime-local" name="scheduled_for" value="<?= $this->e($scheduledFor) ?>">
+    <span class="kip-hint">Site time (<?= $this->e($timezone) ?>). Pick a future time and press Schedule: it stays hidden until then and goes live on its own.</span>
+  </label>
+  <?php endif; ?>
   <div class="kip-actions">
     <button class="kip-btn kip-btn-quiet" type="submit"><?= $status === 'draft' ? 'Save draft' : 'Save changes' ?></button>
     <?php if ($status !== 'published'): ?>
-      <button class="kip-btn" type="submit" formaction="<?= $this->e($target->url('publish')) ?>">Publish</button>
+      <button class="kip-btn kip-btn-quiet" type="submit" formaction="<?= $this->e($target->url('schedule')) ?>">Schedule</button>
+      <button class="kip-btn" type="submit" formaction="<?= $this->e($target->url('publish')) ?>">Publish now</button>
     <?php endif; ?>
   </div>
 </form>
+<?php if ($status !== 'draft'): ?>
+<form class="kip-form" method="post" action="<?= $this->e($target->url('unpublish')) ?>">
+  <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
+  <p class="kip-hint">Take it off the site and turn it back into a draft. Nothing is deleted.</p>
+  <div class="kip-actions"><button class="kip-btn kip-btn-quiet" type="submit">Unpublish to draft</button></div>
+</form>
+<?php endif; ?>

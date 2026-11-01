@@ -28,6 +28,8 @@ final class Routes
         '/admin/cms/posts/publish/2026-10-27-alpha',
         '/admin/cms/posts/overwrite/2026-10-27-alpha',
         '/admin/cms/posts/restore/2026-10-27-alpha',
+        '/admin/cms/posts/schedule/2026-10-27-alpha',
+        '/admin/cms/posts/unpublish/2026-10-27-alpha',
         '/admin/cms/authors/create',
     ];
 
@@ -41,6 +43,8 @@ final class Routes
         $app->route('/admin/cms/posts/save/<file>', PostsController::class, 'save');
         $app->route('/admin/cms/posts/publish/<file>', PostsController::class, 'publish');
         $app->route('/admin/cms/posts/overwrite/<file>', PostsController::class, 'overwrite');
+        $app->route('/admin/cms/posts/schedule/<file>', PostsController::class, 'schedule');
+        $app->route('/admin/cms/posts/unpublish/<file>', PostsController::class, 'unpublish');
         $app->route('/admin/cms/posts/history/<file>', PostsController::class, 'history');
         $app->route('/admin/cms/posts/restore/<file>', PostsController::class, 'restore');
         $app->route('/admin/cms/authors', AuthorsController::class, 'index');

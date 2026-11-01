@@ -15,6 +15,25 @@ $url = static fn(string $status, int $page): string => '/admin/cms/posts?' . htt
     <a href="<?= $this->e($url($name, 1)) ?>"<?= $status === $name ? ' aria-current="page"' : '' ?>><?= $this->e(ucfirst($name)) ?> (<?= (int) $n ?>)</a>
   <?php endforeach; ?>
 </nav>
+<?php if ($scheduled !== []): ?>
+<section aria-labelledby="scheduled-h">
+  <h2 id="scheduled-h">Scheduled</h2>
+  <div class="kip-tablewrap">
+    <table>
+      <thead><tr><th scope="col">Title</th><th scope="col">Goes live</th></tr></thead>
+      <tbody>
+      <?php foreach ($scheduled as $r):
+          $ok = preg_match('~^posts/([a-z0-9]+(?:[-_][a-z0-9]+)*)\.md$~', (string) $r['path'], $m) === 1; ?>
+        <tr>
+          <td><?php if ($ok): ?><a href="/admin/cms/posts/edit/<?= $this->e($m[1]) ?>"><?= $this->e($r['title'] !== '' ? $r['title'] : '(untitled)') ?></a><?php else: ?><?= $this->e($r['title']) ?><?php endif; ?></td>
+          <td><span class="kip-chip kip-chip-scheduled">Due <?= $this->e($r['published_at']) ?></span></td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+</section>
+<?php endif; ?>
 <?php if ($rows === []): ?>
   <p class="kip-lede">No posts here yet. <a href="/admin/cms/posts/new">Write the first one.</a></p>
 <?php else: ?>

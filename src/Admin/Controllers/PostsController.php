@@ -41,7 +41,8 @@ final class PostsController
         $status = in_array($status, self::STATUSES, true) ? $status : '';
         $page = max(1, (int) $this->request->str('page'));
 
-        $where = "type = 'post' AND path LIKE 'posts/%'" . ($status !== '' ? ' AND status = ?' : '');
+        // The Scheduled section above the table shows scheduled posts, so the unfiltered table leaves them out.
+        $where = "type = 'post' AND path LIKE 'posts/%'" . ($status !== '' ? ' AND status = ?' : " AND status != 'scheduled'");
         $params = $status !== '' ? [$status] : [];
         $rows = $this->db->all(
             "SELECT path, title, slug, status, author, published_at, updated_at FROM content_index WHERE $where
@@ -60,6 +61,10 @@ final class PostsController
             'page' => $page,
             'hasNext' => $hasNext,
             'counts' => $counts,
+            'scheduled' => $status === '' && $page === 1 ? $this->db->all(
+                "SELECT path, title, published_at FROM content_index WHERE type = 'post' AND path LIKE 'posts/%' AND status = 'scheduled'
+                 ORDER BY published_at_utc, path",
+            ) : [],
             'notice' => $this->notice(),
         ]);
     }
@@ -120,6 +125,20 @@ final class PostsController
     {
         $intent = $this->request->postStr('intent');
         return $this->flow->persist(EditTarget::post($file), in_array($intent, ['publish', 'schedule'], true) ? $intent : 'save', overwrite: true);
+    }
+
+    #[Get]
+    #[Post]
+    public function schedule(string $file): Response
+    {
+        return $this->flow->persist(EditTarget::post($file), 'schedule');
+    }
+
+    #[Get]
+    #[Post]
+    public function unpublish(string $file): Response
+    {
+        return $this->flow->unpublish(EditTarget::post($file));
     }
 
     #[Get]
