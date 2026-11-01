@@ -136,4 +136,21 @@ final class IndexerDriftTest extends TestCase
         $tick(1_800_000_100);
         self::assertSame('MISS', $cached($this->fx, '/robots.txt'), 'a redirect row can change what any cached path answers');
     }
+
+    public function testUpgradingAnOldIndexBackfillsBodyHashesSoBodyMoveDetectionWorks(): void
+    {
+        $body = "A body long enough to be the same document.\n";
+        $this->fx->write('posts/2026-10-01-old.md', $this->fx->post('Old', '2026-10-01T09:00:00Z', "slug: old-slug\n", $body));
+        $this->fx->reindex();
+        $db = $this->fx->pdo();
+        $db->exec('ALTER TABLE content_index DROP COLUMN body_hash');
+
+        \Kip\Cms\ContentDb::migrate($db);
+        $this->fx->indexer()->scanChanged();
+        self::assertSame(0, (int) $db->query("SELECT COUNT(*) FROM content_index WHERE body_hash = ''")->fetchColumn());
+
+        unlink($this->fx->content . '/posts/2026-10-01-old.md');
+        $this->fx->write('posts/2026-10-05-new.md', $this->fx->post('New Title', '2026-10-05T09:00:00Z', "slug: new-slug\n", $body), 1_700_000_100);
+        self::assertSame(['/blog/old-slug' => '/blog/new-slug'], $this->fx->indexer()->scanChanged()->redirects);
+    }
 }

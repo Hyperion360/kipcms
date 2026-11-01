@@ -65,6 +65,9 @@ final class ContentDb
         $content = array_column($db->query('PRAGMA table_info(content_index)')->fetchAll(), 'name');
         if (!in_array('body_hash', $content, true)) {
             $db->exec("ALTER TABLE content_index ADD COLUMN body_hash TEXT NOT NULL DEFAULT ''");
+            // Rows made before the column existed have no body hash. Blank the file hash and stamp so the
+            // next scan re-reads each file and fills it in; a same-bytes pass would leave it empty.
+            $db->exec("UPDATE content_index SET file_hash = '', file_mtime = 0");
         }
         $cols = array_column($db->query('PRAGMA table_info(revisions)')->fetchAll(), 'name');
         if (!in_array('reason', $cols, true)) {
