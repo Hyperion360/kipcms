@@ -120,6 +120,32 @@ final class Saver
     }
 
     /**
+     * The scheduler's publish: flips a file that still says `scheduled` to `published`, under the
+     * same lock and in the same order as write() (snapshot with reason `publish`, atomic replace,
+     * index) but without touching `updated_at` or any other key. Returns false, touching
+     * nothing, when the file is gone or no longer scheduled (a save got there first). The caller
+     * purges the page cache. Throws FrontmatterException when the file no longer parses.
+     */
+    public function publishScheduled(string $rel, string $by): bool
+    {
+        $abs = $this->root . '/' . $rel;
+        return $this->locked(function () use ($rel, $abs, $by): bool {
+            $raw = is_file($abs) ? file_get_contents($abs) : false;
+            if ($raw === false) {
+                return false;
+            }
+            $doc = Document::fromString($raw, $rel);
+            if (($doc->meta['status'] ?? null) !== 'scheduled') {
+                return false;
+            }
+            $this->revisions->snapshot($rel, $raw, $by, 'publish');
+            $doc->withMeta(array_merge($doc->meta, ['status' => 'published']))->save($abs);
+            $this->indexer->indexFile($rel);
+            return true;
+        });
+    }
+
+    /**
      * Removes an author file, with the same ordered steps and lock as a write: the file's text
      * goes into revisions first (reason `delete`), so it can be recovered. $veto runs inside
      * the lock, after the file is known to exist, and returns a refusal message or null; a

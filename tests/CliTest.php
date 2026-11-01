@@ -221,4 +221,14 @@ final class CliTest extends TestCase
         self::assertSame(2, $code);
         self::assertStringContainsString('Usage', $out);
     }
+
+    public function testTickReportsABrokenFileOnStderrAndExitsOne(): void
+    {
+        $this->kip('cms:reindex');
+        $this->fx->write('posts/2026-11-01-broken.md', "---\ntitle: [oops\n---\nbody\n", 1_700_000_900);
+        [$code, $out] = $this->kip('cms:tick');
+        self::assertSame(1, $code, $out);
+        self::assertStringContainsString('posts/2026-11-01-broken.md: KIP_E_FRONTMATTER_SYNTAX', $out);
+        self::assertStringContainsString('Flipped 0 scheduled', $out);
+    }
 }

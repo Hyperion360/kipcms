@@ -167,4 +167,76 @@ final class TickTest extends TestCase
         self::assertTrue($r->settingsChanged);
         self::assertStringContainsString('Fresh Name', $this->get('/search')->body);
     }
+
+    public function testOneBrokenScheduledFileDoesNotWedgeTheTick(): void
+    {
+        $this->fx->write('posts/2026-12-01-early.md', $this->fx->post('Early', '2026-12-01T08:00:00Z', "slug: early\n", "Soon.\n", 'scheduled'), 1_700_000_100);
+        $this->fx->reindex();
+        $this->fx->write('posts/2026-12-01-early.md', "---\ntitle: [oops\n---\nbody\n", 1_700_000_200);
+        $this->now = (int) strtotime('2026-12-02T00:00:00Z');
+
+        $r = $this->tick()->run();
+        self::assertTrue($r->ran);
+        self::assertSame(['posts/2026-12-01-later.md'], $r->flipped, 'the healthy file still publishes');
+        self::assertArrayHasKey('posts/2026-12-01-early.md', $r->errors);
+        self::assertStringContainsString('KIP_E_FRONTMATTER_SYNTAX', $r->errors['posts/2026-12-01-early.md']);
+        // The old row is kept: still scheduled, retried and reported again next tick.
+        $status = $this->fx->pdo()->query("SELECT status FROM content_index WHERE path = 'posts/2026-12-01-early.md'")->fetchColumn();
+        self::assertSame('scheduled', $status);
+        $again = $this->tick()->run();
+        self::assertArrayHasKey('posts/2026-12-01-early.md', $again->errors);
+    }
+
+    public function testANewBrokenFileIsReportedNotThrown(): void
+    {
+        $this->fx->write('posts/2026-11-01-broken.md', "---\ntitle: [oops\n---\nbody\n", 1_700_000_300);
+        $r = $this->tick()->run();
+        self::assertSame(['posts/2026-11-01-broken.md'], array_keys($r->errors));
+    }
+
+    public function testFlipLeavesAPublishRevisionOfTheScheduledText(): void
+    {
+        $rel = 'posts/2026-12-01-later.md';
+        $before = (string) file_get_contents($this->fx->content . '/' . $rel);
+        $this->now = (int) strtotime('2026-12-01T09:00:00Z');
+        $this->tick()->run();
+        $rows = $this->fx->pdo()->query("SELECT reason, body FROM revisions WHERE path = '$rel'")->fetchAll();
+        self::assertCount(1, $rows);
+        self::assertSame('publish', $rows[0]['reason']);
+        self::assertSame($before, $rows[0]['body']);
+    }
+
+    public function testFlipWaitsForTheSaveLock(): void
+    {
+        $this->now = (int) strtotime('2026-12-01T09:00:00Z');
+        $cfg = $this->fx->root . '/config.json';
+        file_put_contents($cfg, json_encode(['db' => $this->fx->config()['db'], 'content_dir' => $this->fx->content, 'data_dir' => $this->fx->data, 'cache_db' => $this->fx->config()['cache_db']]));
+        $lock = fopen($this->fx->content . '/.kip-save.lock', 'c');
+        self::assertNotFalse($lock);
+        self::assertTrue(flock($lock, LOCK_EX));
+        $cmd = [PHP_BINARY, __DIR__ . '/fixtures/tick_worker.php', dirname(__DIR__) . '/vendor/autoload.php', $cfg, (string) $this->now];
+        $proc = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($proc);
+        usleep(1_500_000);
+        self::assertTrue(proc_get_status($proc)['running'], 'the flip must wait while a save holds the lock');
+        self::assertSame('scheduled', $this->fileStatus('posts/2026-12-01-later.md'));
+        flock($lock, LOCK_UN);
+        fclose($lock);
+        $out = stream_get_contents($pipes[1]);
+        proc_close($proc);
+        self::assertSame('["posts\/2026-12-01-later.md"]', $out);
+        self::assertSame('published', $this->fileStatus('posts/2026-12-01-later.md'));
+    }
+
+    public function testASaveThatLandsFirstWinsOverTheFlip(): void
+    {
+        // The index still says scheduled, but the file was changed back to a draft by a save.
+        $rel = 'posts/2026-12-01-later.md';
+        $abs = $this->fx->content . '/' . $rel;
+        file_put_contents($abs, str_replace('status: scheduled', 'status: draft', (string) file_get_contents($abs)));
+        $this->now = (int) strtotime('2026-12-02T00:00:00Z');
+        $r = $this->tick()->run();
+        self::assertNotContains($rel, $r->flipped);
+        self::assertSame('draft', $this->fileStatus($rel));
+    }
 }

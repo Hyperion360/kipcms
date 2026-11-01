@@ -46,7 +46,11 @@ switch ($argv[1] ?? '') {
             $r->purged ? 'purged' : 'untouched',
             $r->eventsPruned
         ));
-        exit(0);
+        foreach ($r->errors as $path => $why) {
+            fwrite(STDERR, "$path: $why\n");
+        }
+        // Like cms:reindex: a file that could not be read is a failure the cron should show.
+        exit($r->errors === [] ? 0 : 1);
 
     case 'user:create':
         // php bin/kip user:create <email> <password> [--admin]

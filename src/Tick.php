@@ -13,6 +13,12 @@ namespace Kip\Cms;
  * 3. Purge: clear the page cache when anything above changed, or when
  *    settings.json did.
  *
+ * A file that cannot be parsed never stops a tick. The scan and the flip record it in
+ * TickReport::$errors and carry on with the rest. If that file was already indexed, its old
+ * index row is kept (the site keeps serving the last good version, and a scheduled row stays
+ * scheduled and is retried, and reported again, on every tick) until the file is fixed or
+ * deleted. The CLI prints the errors to STDERR; the lazy front-controller path error_logs them.
+ *
  * It writes through a raw PDO, so the framework's write-to-purge tap never
  * sees it; every purge here is explicit (see CachePurger).
  *
@@ -25,6 +31,7 @@ final class Tick
     private const WATERMARK = 'tick_minute';
 
     private readonly string $root;
+    private readonly Admin\Saver $saver;
     /** @var \Closure(): int */
     private readonly \Closure $clock;
 
@@ -39,6 +46,7 @@ final class Tick
     ) {
         $this->root = rtrim($contentDir, '/');
         $this->clock = $clock ?? static fn(): int => time();
+        $this->saver = new Admin\Saver($db, $indexer, $purger, new Revisions($db, $this->clock), $settings, $contentDir, $this->clock);
     }
 
     /**
@@ -88,15 +96,21 @@ final class Tick
             $report->ran = true;
             $scan = $this->indexer->scanChanged();
             $report->drift = [...$scan->indexed, ...$scan->removed];
+            $report->errors = $scan->errors;
             $changed = $report->drift !== [];
             // An admin save that crashed after indexing but before purging leaves this mark.
             $pending = $this->purgePending();
             $changed = $changed || $pending;
 
             foreach ($this->due() as $rel) {
-                if ($this->flip($rel)) {
-                    $report->flipped[] = $rel;
-                    $changed = true;
+                try {
+                    if ($this->flip($rel)) {
+                        $report->flipped[] = $rel;
+                        $changed = true;
+                    }
+                } catch (FrontmatterException $e) {
+                    // One hand-broken file must not stop the others from publishing.
+                    $report->errors[$rel] = $e->getMessage();
                 }
             }
             $report->settingsChanged = $this->purger->syncSettings($this->db, $this->settings);
@@ -128,20 +142,14 @@ final class Tick
         return $stmt->fetchAll(\PDO::FETCH_COLUMN);
     }
 
-    /** Only flips when the file itself still says scheduled; the file wins over a stale index row. */
+    /**
+     * Only flips when the file itself still says scheduled; the file wins over a stale index row.
+     * Goes through the Saver, so it takes the same lock as an admin save and leaves a 'publish'
+     * revision of the scheduled text. Throws FrontmatterException for a file that no longer parses.
+     */
     private function flip(string $rel): bool
     {
-        $abs = $this->root . '/' . $rel;
-        if (!is_file($abs)) {
-            return false;
-        }
-        $doc = Document::load($abs, $rel);
-        if (($doc->meta['status'] ?? null) !== 'scheduled') {
-            return false;
-        }
-        $doc->withMeta(array_merge($doc->meta, ['status' => 'published']))->save($abs);
-        $this->indexer->indexFile($rel);
-        return true;
+        return $this->saver->publishScheduled($rel, 'tick');
     }
 
     private function purgePending(): bool

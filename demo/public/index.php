@@ -13,7 +13,9 @@ $app = $boot($config);
 // running a controller, so ticking from a controller would skip cached pages.
 // At most one scan per minute; a failure must never take the site down.
 try {
-    Kip\Cms\Tick::fromConfig($config)->lazy();
+    foreach (Kip\Cms\Tick::fromConfig($config)->lazy()->errors as $path => $why) {
+        error_log("kip tick skipped $path: $why");
+    }
 } catch (Throwable $e) {
     error_log('kip tick failed: ' . $e->getMessage());
 }
