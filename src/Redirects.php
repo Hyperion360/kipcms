@@ -67,6 +67,17 @@ final class Redirects
         return $p === '' ? '/' : $p;
     }
 
+    /**
+     * Whether the router can deliver a request for this path to the app at all. The framework
+     * answers its own plain 404 for any other spelling (a dot, a capital letter) before a
+     * controller runs, so a redirect stored for one can never fire. Mirrors Kip\Routing\Router::PATH.
+     */
+    public static function reachable(string $path): bool
+    {
+        $p = self::normalize($path);
+        return $p !== null && preg_match(\Kip\Routing\Router::PATH, $p) === 1;
+    }
+
     /** @return array{to: string, status: int}|null */
     public function lookup(string $path): ?array
     {
@@ -173,11 +184,11 @@ final class Redirects
      * Applies lines of "from<whitespace>to" (blank lines and # comments are skipped), one
      * purge at the end. A bad line is reported and skipped; the rest still apply.
      *
-     * @return array{applied: list<string>, unchanged: int, errors: list<string>, shadowed: list<string>}
+     * @return array{applied: list<string>, unchanged: int, errors: list<string>, shadowed: list<string>, unreachable: list<string>}
      */
     public function bulk(string $text, int $status = 301, string $reason = ''): array
     {
-        $out = ['applied' => [], 'unchanged' => 0, 'errors' => [], 'shadowed' => []];
+        $out = ['applied' => [], 'unchanged' => 0, 'errors' => [], 'shadowed' => [], 'unreachable' => []];
         $this->batch++;
         try {
             foreach (preg_split('/\R/', $text) ?: [] as $i => $line) {
@@ -195,6 +206,9 @@ final class Redirects
                         $out['applied'][] = $fields[0] . ' -> ' . $fields[1];
                         if ($this->shadowedByLivePage($fields[0])) {
                             $out['shadowed'][] = $fields[0];
+                        }
+                        if (!self::reachable($fields[0])) {
+                            $out['unreachable'][] = $fields[0];
                         }
                     } else {
                         $out['unchanged']++;

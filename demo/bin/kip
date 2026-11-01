@@ -97,6 +97,9 @@ switch ($argv[1] ?? '') {
             foreach ($r['errors'] as $e) {
                 fwrite(STDERR, $e . "\n");
             }
+            foreach ($r['unreachable'] as $p) {
+                fwrite(STDERR, "Note: $p has a dot or a capital letter, which the framework router 404s before any redirect lookup, so it will never fire.\n");
+            }
             foreach ($r['shadowed'] as $p) {
                 fwrite(STDERR, "Note: $p is a live page, so its redirect has no effect until that page is removed or renamed.\n");
             }
@@ -111,6 +114,9 @@ switch ($argv[1] ?? '') {
         fwrite(STDOUT, ($changed ? 'Redirect saved: ' : 'Already in place: ') . "{$args[0]} -> {$args[1]} ($status), page cache purged.\n");
         if ($redirects->shadowedByLivePage($args[0])) {
             fwrite(STDERR, "Note: {$args[0]} is a live page, so this redirect has no effect until that page is removed or renamed.\n");
+        }
+        if (!Kip\Cms\Redirects::reachable($args[0])) {
+            fwrite(STDERR, "Note: {$args[0]} has a dot or a capital letter, which the framework router 404s before any redirect lookup, so it will never fire.\n");
         }
         exit(0);
 

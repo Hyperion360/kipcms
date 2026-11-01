@@ -153,6 +153,18 @@ final class CliTest extends TestCase
         self::assertStringContainsString('Usage', $out);
     }
 
+    public function testRedirectCommandWarnsWhenTheRouterCanNeverDeliverTheOldAddress(): void
+    {
+        $this->kip('cms:reindex');
+        [$code, $out] = $this->kip('cms:redirect /old-page.html /about');
+        self::assertSame(0, $code, $out);
+        self::assertStringContainsString('will never fire', $out);
+        [$code, $out] = $this->kip('cms:redirect /old_page /about');
+        self::assertStringNotContainsString('never fire', $out);
+        [, $out] = $this->kipWithStdin('cms:redirect --stdin', "/Old/Page\t/about\n");
+        self::assertStringContainsString('will never fire', $out);
+    }
+
     public function testRedirectCommandBulkReadsLinesFromStdin(): void
     {
         $this->kip('cms:reindex');

@@ -35,6 +35,7 @@ final class Indexer
     public function indexFile(string $relPath): IndexReport
     {
         $report = new IndexReport();
+        $this->vanished = [];
         $this->atomically(function () use ($relPath, $report): void {
             $this->process($relPath, $report);
             $collisions = $this->storedCollisions();
