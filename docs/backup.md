@@ -48,6 +48,14 @@ A nightly cron line is enough:
 
 If you only have `content/`, you still get the whole public site back from step 3. What you lose is history, members, stored redirects, analytics, and admin accounts. Create an admin again with `php bin/kip user:create`.
 
-## About the Framework Backup Class
+## The Backup Command
 
-The Kip framework includes a backup class that makes a dated zip of SQLite files with `VACUUM INTO` and can copy it to S3. KipCMS does not wire it to a command, so there is no `bin/kip backup`. Use the commands above, or call that class from your own script.
+    php bin/kip cms:backup
+
+makes one zip, `kip-backup-YYYYMMDD-HHMMSS.zip`, holding a consistent copy of `cms.sqlite`. It uses the framework's backup class (`VACUUM INTO`, safe while the site is serving requests) and leaves out the disposable page cache. The folder is `data/backups/` unless you pass `--dir=/path`. The folder is made private (mode 0700) and so is each archive (0600), because the database holds admin accounts and member emails. Archives older than fourteen days are deleted on each run; change that with `--keep-days=30`. On a host without PHP's zip extension the command leaves the plain `.sqlite` copy in the folder instead.
+
+For a nightly run, add one cron line, or an entry in `app/schedule.php`:
+
+    15 3 * * * cd /path/to/site && php bin/kip cms:backup --dir=/backups/site
+
+The command does not copy anything off the machine. A backup on the same disk as the site does not survive losing the disk, so sync the folder somewhere else (rsync, or your host's snapshot tool). To restore, unzip `cms.sqlite` into `data/` and follow the steps above.

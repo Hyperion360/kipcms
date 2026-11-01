@@ -76,6 +76,27 @@ switch ($argv[1] ?? '') {
         }
         exit($v->isEmpty() && $r->errors === [] ? 0 : 1);
 
+    case 'cms:backup':
+        // php bin/kip cms:backup [--dir=path] [--keep-days=14]
+        $flags = [];
+        foreach (array_slice($argv, 2) as $a) {
+            [$k, $v] = array_pad(explode('=', ltrim($a, '-'), 2), 2, '');
+            $flags[$k] = $v;
+        }
+        $keep = $flags['keep-days'] ?? (string) Kip\Cms\Backups::DEFAULT_KEEP_DAYS;
+        if (array_diff_key($flags, ['dir' => 1, 'keep-days' => 1]) !== [] || preg_match('/^[1-9][0-9]{0,4}$/D', $keep) !== 1) {
+            fwrite(STDERR, "Usage: php bin/kip cms:backup [--dir=path] [--keep-days=14]\n");
+            exit(2);
+        }
+        try {
+            $out = Kip\Cms\Backups::run($config, ($flags['dir'] ?? '') !== '' ? $flags['dir'] : null, (int) $keep);
+        } catch (Throwable $e) {
+            fwrite(STDERR, 'Backup failed: ' . $e->getMessage() . "\n");
+            exit(1);
+        }
+        fwrite(STDOUT, "Backup written to $out\n");
+        exit(0);
+
     case 'cms:sitemap':
         // Counts what sitemap.xml lists right now, then clears the cached pages so the next request rebuilds it.
         $db = new Kip\Database((string) $config['db']['dsn']);
@@ -300,6 +321,6 @@ switch ($argv[1] ?? '') {
         exit((new Kip\Cron\Scheduler((string) $config['app_dir'], __FILE__))->runDue(new DateTimeImmutable()));
 
     default:
-        fwrite(STDERR, "Usage: php bin/kip cms:new | cms:reindex | cms:tick | cms:validate | cms:sitemap | cms:redirect | cms:gsc:fetch | cms:build | schedule:run | user:create\n");
+        fwrite(STDERR, "Usage: php bin/kip cms:new | cms:reindex | cms:tick | cms:validate | cms:sitemap | cms:redirect | cms:backup | cms:gsc:fetch | cms:build | schedule:run | user:create\n");
         exit(2);
 }
