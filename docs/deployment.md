@@ -1,0 +1,65 @@
+# Deployment
+
+KipCMS runs two ways from the same files: as a PHP site that renders on demand, or as a folder of static files you upload anywhere. You can use both at once.
+
+## What the Host Needs
+
+- PHP 8.3 or newer with `pdo_sqlite`.
+- A SQLite build with the FTS5 search module. The indexer checks, and if it is missing it stops with a `KIP_E_FTS5_MISSING` message that says what to ask your host for. See `demo/README.md`.
+- A writable `data/` folder (the SQLite files) and a writable `public/media/` folder (uploads). If you use the admin, `content/` must be writable too, because saves write Markdown files there.
+- Nothing else. There is no build step, no Node, and no database server.
+
+## Shared Hosting
+
+1. Upload the demo app, including `vendor/`. Install it on your own machine first with `composer install` and upload the result if the host has no Composer.
+2. Point the domain's document root at `public/`. Keep `app/`, `content/`, `data/`, and `bin/` outside the web root.
+3. Send every request that is not an existing file to `public/index.php`. On Apache, a `.htaccess` file in `public/` does it:
+
+        RewriteEngine On
+        RewriteCond %{REQUEST_FILENAME} !-f
+        RewriteRule ^ index.php [L]
+
+   On nginx, use `try_files $uri /index.php$is_args$args;`.
+4. Set `base_url` in `content/settings.json` to the live address.
+5. Run `php bin/kip cms:reindex` once, then create an admin with `php bin/kip user:create`.
+
+Pages are cached in a separate SQLite file and served as ETag-aware responses. Publishing or editing a page clears only the cached pages it affects.
+
+## The Tick
+
+Scheduled posts, edits made outside the admin, and cache clearing are handled by the tick. The live site runs it itself, at most once a minute, before it answers a request. A scheduled post therefore goes live up to a minute after its time when there are visitors, and at the next visit when there are none. To publish on time with no visitors, add a cron line that runs it every minute:
+
+    * * * * * cd /path/to/site && php bin/kip cms:tick
+
+The nightly Search Console import is a separate job. Once you have set it up, `php bin/kip schedule:run` runs the entries in `app/schedule.php` that are due, and the import fires at 03:30. It needs its own once-a-minute cron line, as described in `demo/README.md`.
+
+## Environment Variables
+
+| Variable | Purpose |
+|---|---|
+| `KIP_DATA_DIR` | Where the SQLite files live. Default: `data/` beside `config.php`. |
+| `KIP_CONTENT_DIR` | Where the Markdown tree lives. Default: `content/`. |
+| `KIP_MEDIA_DIR` | Where `/media/` maps to. Default: `public/media/`. |
+| `KIP_ENV` | Defaults to `prod`. |
+| `KIP_TRUSTED_PROXY` | Set when a proxy in front of PHP supplies the visitor's address. |
+| `KIP_GSC_CREDENTIALS`, `KIP_GSC_SITE` | The Search Console import. |
+| `KIP_ORIGIN`, `KIP_S3_ACCESS_KEY_ID`, `KIP_S3_SECRET_ACCESS_KEY` | Static export. |
+
+## Static Export
+
+    php bin/kip cms:build
+
+writes every public page, the sitemap, the feed, `robots.txt`, a `404.html`, a `search-index.json`, a `_redirects` file, and a `_headers` file to `dist/`. It reads the same index and runs the same controllers as the live site, and a test checks that the output matches the live render byte for byte, apart from pagination links and form targets that a static host cannot serve. Upload `dist/` with rsync, or send it straight to an S3-compatible bucket such as Cloudflare R2 with `--s3-bucket` and `--s3-endpoint`. Both flows, the flags, and the form caveats are written up in `demo/README.md`.
+
+The admin never ships static. Keep the PHP site somewhere private for writing, and publish the export.
+
+## Updating
+
+Pull the new code, run `composer install`, and run `php bin/kip cms:reindex`. The index is disposable, so a format change never needs a migration of your content.
+
+## Known Limits
+
+- Redirects from addresses that contain a dot or a capital letter cannot fire. The framework router answers 404 before the redirect lookup, and the redirect command prints a note when you try.
+- Each public page is built from one database query.
+- The tick runs about once a minute.
+- The Search Console import needs the owner's own credentials and has been tested against recorded responses, not a live account.

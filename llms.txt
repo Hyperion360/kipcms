@@ -1,0 +1,75 @@
+# KipCMS
+
+> KipCMS is a files-first CMS for PHP 8.3+ on the Kip framework. Markdown files with frontmatter under content/ are the source of truth. SQLite (data/cms.sqlite) is a disposable index rebuilt by `php bin/kip cms:reindex`. There is no HTTP API: write files, run the command, read its output. Public pages are served from a tag-invalidated page cache, with a sitemap, RSS feed, robots.txt, and per-page JSON-LD.
+
+## Start here
+
+- [README](README.md): what KipCMS is and how to run the demo.
+- [Agent quickstart](docs/agent-quickstart.md): build a site by writing files and reading reindex output.
+- [File format reference](docs/file-format.md): every frontmatter key and publish gate code.
+
+## Reference
+
+- [Deployment](docs/deployment.md): hosting, the tick, static export, environment variables.
+- [Backup](docs/backup.md): what to back up and how to restore.
+- [Admin guide](docs/admin-guide.md): the writing room.
+- [Why KipCMS](COMPARE.md): comparison with other systems.
+- [Demo notes](demo/README.md): host requirements, measured performance, Search Console, static export.
+
+## For coding agents
+
+Layout:
+
+    content/settings.json        site settings (base_url is needed for absolute URLs)
+    content/authors/<id>.md      one file per author; id is the file name
+    content/posts/YYYY-MM-DD-<slug>.md
+    content/pages/<slug>.md
+    content/docs/<section>/<slug>.md
+
+The folders are convention. The `type` key (post, page, docs) decides what a file is. Authors are the files under authors/.
+
+Commands (run from demo/):
+
+    php bin/kip cms:new <post|page|docs> <slug> [--section=NAME]   scaffold a draft, never overwrites
+    php bin/kip cms:reindex        rebuild the index, print publish gate problems (file, line, code, hint)
+    php bin/kip cms:tick           publish due scheduled files, scan edits, purge cache
+    php bin/kip cms:redirect <from> <to> [--status=301] [--reason=text]
+    php bin/kip cms:build [--out=dist] [--origin=URL] [--s3-bucket=NAME --s3-endpoint=URL]
+    php bin/kip user:create <email> <password> [--admin]
+
+Frontmatter keys (grammar: `key: value`, inline lists `[a, b]`, one nesting level, no multi-line blocks, anchors, tags, inline maps, tabs, or duplicate keys):
+
+    title                    string, required to publish, max 160
+    slug                     a-z 0-9 hyphen; defaults from title, then file name minus date prefix
+    type                     post | page | docs (default post)
+    status                   draft | scheduled | published
+    published_at             ISO 8601; required to publish; future for scheduled; no offset means UTC
+    updated_at               ISO 8601; set by the admin; sitemap lastmod
+    author                   id of a file in authors/; required to publish
+    summary                  1-160 characters; required to publish; the meta description
+    tags                     list of slugs, max 8, no duplicates
+    series                   string; filter in Content Performance
+    content_creation_method  written | programmatic | hybrid
+    search_term_targets      list; preserved, not read in v1
+    canonical                absolute http(s) URL
+    aliases                  list of old paths that redirect here
+    noindex                  true | false; leaves the page out of sitemap and feed, adds robots noindex
+    og_image                 media path; must be in the media library to publish
+    schema_type              schema.org type, ^[A-Z][A-Za-z]{1,40}$
+    word_count               integer override
+    docs.section             docs pages: required
+    docs.order               docs pages: required, integer
+    docs.toc                 false | "h2" | "h2-h4" (default h2-h3)
+    docs.prev, docs.next     false removes, a string relabels
+    docs.prev_link, docs.prev_label, docs.next_link, docs.next_label
+
+Author keys: name, bio, url, avatar, same_as (list).
+Settings keys: name, description, base_url, org_type (Organization | Person), org_name, timezone, logo, same_as, analytics (true only).
+Reserved page slugs: blog, tag, author, docs, search, admin, sitemap.xml, rss.xml, robots.txt.
+Unknown keys are preserved.
+
+Publish gate codes: KIP_E_TYPE_INVALID, KIP_E_STATUS_INVALID, KIP_E_TITLE_REQUIRED, KIP_E_TITLE_LENGTH, KIP_E_SLUG_FORMAT, KIP_E_SLUG_REQUIRED, KIP_E_SLUG_RESERVED, KIP_E_SLUG_COLLISION, KIP_E_PUBLISHED_AT_REQUIRED, KIP_E_PUBLISHED_AT_FORMAT, KIP_E_PUBLISHED_AT_PAST, KIP_E_SUMMARY_REQUIRED, KIP_E_SUMMARY_LENGTH, KIP_E_AUTHOR_REQUIRED, KIP_E_AUTHOR_UNKNOWN, KIP_E_TAG_FORMAT, KIP_E_TAG_DUPLICATE, KIP_E_TAGS_MAX, KIP_E_OG_IMAGE_MISSING, KIP_E_DOCS_SECTION_REQUIRED, KIP_E_DOCS_ORDER_REQUIRED, KIP_E_CANONICAL_URL, KIP_E_NOINDEX_TYPE, KIP_E_FIELD_TYPE. Drafts are exempt from the title, summary, author, og_image, and date rules.
+
+Public routes: /, /blog, /blog/<slug>, /tag/<tag>, /author/<id>, /docs, /docs/<section>/<slug>, /docs/search?q=, /search?q=, /<page-slug>, /sitemap.xml, /rss.xml, /robots.txt.
+
+Known limits: redirects from paths with a dot or capital letter do not fire; each public page costs one query; the tick runs about once a minute and only when a page is requested unless cron runs `cms:tick`; the Search Console import needs the owner's credentials.
