@@ -89,10 +89,18 @@ final class Performance
             return [];
         }
         $w = self::WINDOW_DAYS;
-        $now = $this->db->prepare("SELECT COALESCE(SUM(clicks), 0) AS clicks, COALESCE(SUM(impressions), 0) AS impressions,
-                                          COALESCE(SUM(position * impressions), 0) AS weight
-                                     FROM gsc_queries WHERE lower(trim(query)) = ? AND snapshot_date > date(?, '-$w days') AND snapshot_date <= ?");
-        $ever = $this->db->prepare('SELECT 1 FROM gsc_queries WHERE lower(trim(query)) = ? LIMIT 1');
+        // One pass over the query table: every term's numbers for the latest window, and the fact that it ever
+        // appeared (a row outside the window still makes the group exist). Keyed by the lowercased, trimmed query.
+        $st = $this->db->prepare("SELECT lower(trim(query)) AS q,
+                                         SUM(CASE WHEN snapshot_date > date(:a, '-$w days') AND snapshot_date <= :a THEN clicks ELSE 0 END) AS clicks,
+                                         SUM(CASE WHEN snapshot_date > date(:a, '-$w days') AND snapshot_date <= :a THEN impressions ELSE 0 END) AS impressions,
+                                         SUM(CASE WHEN snapshot_date > date(:a, '-$w days') AND snapshot_date <= :a THEN position * impressions ELSE 0 END) AS weight
+                                    FROM gsc_queries GROUP BY q");
+        $st->execute([':a' => $anchor]);
+        $byTerm = [];
+        foreach ($st->fetchAll() as $row) {
+            $byTerm[(string) $row['q']] = $row;
+        }
         $pages = $this->db->query("SELECT ci.title, " . self::URL . " AS url, json_extract(ci.meta, '\$.search_term_targets') AS targets
                                      FROM content_index ci
                                     WHERE ci.status = 'published' AND json_type(ci.meta, '\$.search_term_targets') = 'array' ORDER BY ci.path")->fetchAll();
@@ -104,18 +112,16 @@ final class Performance
                 if ($term === '') {
                     continue;
                 }
-                $now->execute([$term, $anchor, $anchor]);
-                $sum = $now->fetch();
-                $ever->execute([$term]);
-                $impressions = (int) $sum['impressions'];
+                $sum = $byTerm[$term] ?? null;
+                $impressions = (int) ($sum['impressions'] ?? 0);
                 $out[] = [
                     'title' => (string) $page['title'],
                     'url' => (string) $page['url'],
                     'term' => $term,
-                    'clicks' => (int) $sum['clicks'],
+                    'clicks' => (int) ($sum['clicks'] ?? 0),
                     'impressions' => $impressions,
                     'position' => $impressions > 0 ? (float) $sum['weight'] / $impressions : null,
-                    'seen' => $ever->fetchColumn() !== false,
+                    'seen' => $sum !== null,
                 ];
             }
         }

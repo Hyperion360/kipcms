@@ -80,4 +80,41 @@ final class SearchTermTargetsTest extends TestCase
         self::assertStringContainsString('&lt;b&gt;x&lt;/b&gt;', $body);
         self::assertStringNotContainsString('<b>x</b>', $body);
     }
+
+    public function testTargetsUseAFixedNumberOfStatementsHoweverManyTermsThereAre(): void
+    {
+        $terms = [];
+        for ($i = 1; $i <= 40; $i++) {
+            $terms[] = "term $i";
+            $this->query('2026-10-31', "term $i", $i, 10 * $i, 2.0);
+        }
+        $this->fx->write('posts/2026-09-02-many.md', $this->fx->post('Many', '2026-09-02T09:00:00Z', 'search_term_targets: [' . implode(', ', $terms) . "]\n"));
+        $this->fx->reindex();
+        $counting = new class ('sqlite:' . $this->fx->data . '/cms.sqlite') extends \PDO {
+            public int $statements = 0;
+
+            public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): \PDOStatement|false
+            {
+                $this->statements++;
+                return $fetchMode === null ? parent::query($query) : parent::query($query, $fetchMode, ...$fetchModeArgs);
+            }
+
+            public function prepare(string $query, array $options = []): \PDOStatement|false
+            {
+                $this->statements++;
+                return parent::prepare($query, $options);
+            }
+        };
+        $counting->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $counting->setAttribute(\PDO::ATTR_DEFAULT_FETCH_MODE, \PDO::FETCH_ASSOC);
+        $rows = (new Performance($counting))->targets();
+        self::assertGreaterThanOrEqual(40, count($rows));
+        self::assertLessThanOrEqual(3, $counting->statements, 'anchor, pages and one query for every term');
+        $by = [];
+        foreach ($rows as $r) {
+            $by[$r['term']] = $r;
+        }
+        self::assertSame(7, $by['term 7']['clicks']);
+        self::assertSame(280, $by['term 28']['impressions']);
+    }
 }
