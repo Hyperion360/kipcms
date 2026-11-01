@@ -120,4 +120,18 @@ final class StaticFallbackTest extends TestCase
         self::assertSame('plain/index.html', \Kip\Cms\Export\Fallbacks::aliasTarget('/plain'));
         self::assertNull(\Kip\Cms\Export\Fallbacks::aliasTarget('/a/../b'));
     }
+
+    public function testClientSearchKeepsTheSearchFormRelativeEvenWithAnOrigin(): void
+    {
+        $exporter = new Exporter($this->fx->pdo(), new Redirects($this->fx->pdo()), Exporter::kernelRenderer($this->fx->app(false)), 'https://origin.example.com', '', false, true);
+        $exporter->build(new LocalDestination($this->out));
+        $page = $this->read('search/index.html');
+        self::assertStringContainsString('action="/search"', $page);
+        self::assertStringNotContainsString('origin.example.com/search"', $page);
+        self::assertStringContainsString('action="https://origin.example.com/members/join"', $this->read('blog/alpha/index.html'), 'other forms still point at the origin');
+        self::assertStringContainsString('action="https://origin.example.com/docs/search"', $this->read('docs/search/index.html'));
+        $without = new Exporter($this->fx->pdo(), new Redirects($this->fx->pdo()), Exporter::kernelRenderer($this->fx->app(false)), 'https://origin.example.com');
+        $without->build(new LocalDestination($this->fx->root . '/plain'));
+        self::assertStringContainsString('action="https://origin.example.com/search"', (string) file_get_contents($this->fx->root . '/plain/search/index.html'));
+    }
 }

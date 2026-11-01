@@ -441,6 +441,9 @@ final class Exporter
         }
         $pairs = [];
         foreach (self::ORIGIN_ACTIONS as $a) {
+            if ($a === '/search' && $this->clientSearch) {
+                continue; // the static search page answers ?q= itself, so its form stays on this host
+            }
             $to = $a === '/members/join' ? $this->membersAction : $a;
             $pairs['action="' . $a . '"'] = 'action="' . $this->origin . $to . '"';
         }
