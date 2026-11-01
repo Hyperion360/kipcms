@@ -38,6 +38,7 @@ return static function (array $config, ?Session $session = null): App {
     $app->container->instance(Settings::class, $settings);
     // Admin writes go through a raw PDO, so the framework's write tap never fires: the Saver purges explicitly.
     $revisions = new Revisions($pdo);
+    $app->container->instance(Revisions::class, $revisions);
     $app->container->instance(Validator::class, new Validator($pdo));
     $app->container->instance(Saver::class, new Saver($pdo, new Indexer($pdo, $content), CachePurger::fromConfig($config), $revisions, $settings, $content));
 

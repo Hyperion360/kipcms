@@ -13,7 +13,7 @@ use Kip\Cms\Document;
 final class PostForm
 {
     /**
-     * @param array{title: string, slug: string, summary: string, author: string, tags: string, body: string, original_title: string} $in
+     * @param array<string, string> $in title, slug, summary, author, tags, body, original_title; docs_section and docs_order for a docs page
      */
     public static function apply(Document $current, array $in, string $status): Document
     {
@@ -43,7 +43,30 @@ final class PostForm
         } else {
             $meta['tags'] = $tags;
         }
+        if (($meta['type'] ?? 'post') === 'docs') {
+            $meta['docs'] = self::docs($meta['docs'] ?? null, $in['docs_section'] ?? '', $in['docs_order'] ?? '');
+        }
         return $current->withMeta($meta)->withBody(self::body($in['body']));
+    }
+
+    /**
+     * The docs block keeps keys the form does not carry. A whole-number order is stored as an
+     * integer; anything else stays text so the publish gate reports it.
+     *
+     * @return array<string, mixed>
+     */
+    private static function docs(mixed $current, string $section, string $order): array
+    {
+        $docs = is_array($current) ? $current : [];
+        $section = trim($section);
+        $order = trim($order);
+        $docs['section'] = $section;
+        if ($order === '') {
+            unset($docs['order']);
+        } else {
+            $docs['order'] = preg_match('/^-?\d{1,9}$/', $order) === 1 ? (int) $order : $order;
+        }
+        return $docs;
     }
 
     /** @return list<string> */

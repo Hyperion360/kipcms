@@ -4,14 +4,17 @@ $publishedAt = is_string($meta['published_at'] ?? null) ? $meta['published_at'] 
 ?>
 <header class="kip-pagehead">
   <div>
-    <h1>Edit post</h1>
+    <h1>Edit <?= $type === 'docs' ? 'docs page' : $this->e($type) ?></h1>
     <p class="kip-lede">
       <span class="kip-chip kip-chip-<?= $this->e($status) ?>"><?= $this->e($status) ?></span>
       <?php if ($publishedAt !== ''): ?> Published <?= $this->e($publishedAt) ?>.<?php endif; ?>
-      <?php if ($status === 'published'): ?> <a href="/blog/<?= $this->e($slug) ?>" target="_blank" rel="noopener">View live</a><?php endif; ?>
+      <?php if ($status === 'published' && $live !== ''): ?> <a href="<?= $this->e($live) ?>" target="_blank" rel="noopener">View live</a><?php endif; ?>
     </p>
   </div>
-  <a class="kip-btn kip-btn-quiet" href="/admin/cms/posts">Back to posts</a>
+  <span class="kip-actions">
+    <a class="kip-btn kip-btn-quiet" href="<?= $this->e($target->url('history')) ?>">History</a>
+    <a class="kip-btn kip-btn-quiet" href="<?= $target->listNav() === 'posts' ? '/admin/cms/posts' : '/admin/cms/content' ?>">Back to the list</a>
+  </span>
 </header>
 <?php if ($notice !== ''): ?><p class="kip-notice" role="status"><?= $this->e($notice) ?></p><?php endif; ?>
 <?php if ($report !== null && !$report->isEmpty()): ?>
@@ -25,7 +28,7 @@ $publishedAt = is_string($meta['published_at'] ?? null) ? $meta['published_at'] 
     <?php if ($report->hidden() > 0): ?><p>And <?= (int) $report->hidden() ?> more.</p><?php endif; ?>
   </div>
 <?php endif; ?>
-<form class="kip-form" method="post" action="/admin/cms/posts/save/<?= $this->e($stem) ?>">
+<form class="kip-form" method="post" action="<?= $this->e($target->url('save')) ?>">
   <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
   <input type="hidden" name="file_hash" value="<?= $this->e($fileHash) ?>">
   <input type="hidden" name="original_title" value="<?= $this->e($originalTitle) ?>">
@@ -34,7 +37,7 @@ $publishedAt = is_string($meta['published_at'] ?? null) ? $meta['published_at'] 
   </label>
   <label class="kip-field">Slug
     <input type="text" name="slug" value="<?= $this->e($slug) ?>">
-    <span class="kip-hint">The address: /blog/<?= $this->e($slug !== '' ? $slug : 'your-slug') ?>. It follows the title until you edit it by hand.</span>
+    <span class="kip-hint">The address: <?= $this->e($live !== '' ? $live : '/blog/your-slug') ?>. It follows the title until you edit it by hand.</span>
   </label>
   <label class="kip-field">Summary
     <input type="text" name="summary" value="<?= $this->e($meta['summary'] ?? '') ?>">
@@ -61,7 +64,7 @@ $publishedAt = is_string($meta['published_at'] ?? null) ? $meta['published_at'] 
   <div class="kip-actions">
     <button class="kip-btn kip-btn-quiet" type="submit"><?= $status === 'draft' ? 'Save draft' : 'Save changes' ?></button>
     <?php if ($status !== 'published'): ?>
-      <button class="kip-btn" type="submit" formaction="/admin/cms/posts/publish/<?= $this->e($stem) ?>">Publish</button>
+      <button class="kip-btn" type="submit" formaction="<?= $this->e($target->url('publish')) ?>">Publish</button>
     <?php endif; ?>
   </div>
 </form>

@@ -3,15 +3,12 @@ declare(strict_types=1);
 
 namespace Kip\Cms\Admin\Controllers;
 
-use Kip\Cms\Admin\ConflictException;
-use Kip\Cms\Admin\PostForm;
+use Kip\Cms\Admin\EditFlow;
+use Kip\Cms\Admin\EditTarget;
 use Kip\Cms\Admin\Gate;
 use Kip\Cms\Admin\Saver;
 use Kip\Cms\Admin\Screen;
 use Kip\Cms\Document;
-use Kip\Cms\Iso8601;
-use Kip\Cms\ValidationReport;
-use Kip\Cms\Validator;
 use Kip\Database;
 use Kip\Http\Request;
 use Kip\Http\Response;
@@ -22,7 +19,6 @@ final class PostsController
 {
     private const PER_PAGE = 20;
     private const STATUSES = ['draft', 'scheduled', 'published'];
-    private const NOTICES = ['saved' => 'Saved.', 'published' => 'Published. The post is live.', 'created' => 'Draft created.'];
 
     public function __construct(
         private readonly Gate $gate,
@@ -30,7 +26,7 @@ final class PostsController
         private readonly Request $request,
         private readonly Database $db,
         private readonly Saver $saver,
-        private readonly Validator $validator,
+        private readonly EditFlow $flow,
     ) {
     }
 
@@ -100,28 +96,21 @@ final class PostsController
     #[Post]
     public function edit(string $file): Response
     {
-        if ($deny = $this->gate->guard()) {
-            return $deny;
-        }
-        $doc = $this->saver->load("posts/$file.md");
-        if ($doc === null) {
-            return new Response('Page not found', 404);
-        }
-        return $this->editor($file, $doc, $doc, null);
+        return $this->flow->edit(EditTarget::post($file));
     }
 
     #[Get]
     #[Post]
     public function save(string $file): Response
     {
-        return $this->persist($file, publish: false);
+        return $this->flow->persist(EditTarget::post($file), 'save');
     }
 
     #[Get]
     #[Post]
     public function publish(string $file): Response
     {
-        return $this->persist($file, publish: true);
+        return $this->flow->persist(EditTarget::post($file), 'publish');
     }
 
     /** Saves what the person reviewed on the conflict screen over the newer file. */
@@ -129,108 +118,26 @@ final class PostsController
     #[Post]
     public function overwrite(string $file): Response
     {
-        return $this->persist($file, publish: $this->request->postStr('intent') === 'publish', overwrite: true);
+        $intent = $this->request->postStr('intent');
+        return $this->flow->persist(EditTarget::post($file), in_array($intent, ['publish', 'schedule'], true) ? $intent : 'save', overwrite: true);
     }
 
-    private function persist(string $file, bool $publish, bool $overwrite = false): Response
+    #[Get]
+    #[Post]
+    public function history(string $file): Response
     {
-        if ($deny = $this->gate->guard('POST')) {
-            return $deny;
-        }
-        $rel = "posts/$file.md";
-        $current = $this->saver->load($rel);
-        if ($current === null) {
-            return new Response('Page not found', 404);
-        }
-        $status = $publish ? 'published' : (string) ($current->meta['status'] ?? 'draft');
-        $candidate = PostForm::apply($current, [
-            'title' => $this->request->postStr('title'),
-            'slug' => $this->request->postStr('slug'),
-            'summary' => $this->request->postStr('summary'),
-            'author' => $this->request->postStr('author'),
-            'tags' => $this->request->postStr('tags'),
-            'body' => $this->request->postStr('body'),
-            'original_title' => $this->request->postStr('original_title'),
-        ], $status);
-        if ($publish) {
-            $candidate = $candidate->withMeta($this->withPublishedAt($candidate->meta));
-        }
-
-        $now = $this->saver->now();
-        $violations = $publish ? $this->validator->forPublish($candidate, $now) : $this->validator->validate($candidate, $now);
-        if ($violations !== []) {
-            $report = (new ValidationReport())->add($violations);
-            return $this->editor($file, $candidate, $current, $report, 422, $this->request->postStr('original_title'));
-        }
-
-        $expected = $this->request->postStr('file_hash');
-        try {
-            $this->saver->write($rel, $candidate, $this->gate->email(), $overwrite ? 'overwrite' : ($publish ? 'publish' : 'save'), $expected !== '' ? $expected : $current->hash());
-        } catch (ConflictException $c) {
-            return $this->conflict($file, $candidate, $c, $publish);
-        }
-        return Response::redirect("/admin/cms/posts/edit/$file?done=" . ($publish ? 'published' : 'saved'));
+        return $this->flow->history(EditTarget::post($file));
     }
 
-    /**
-     * Publishing means live now: a missing or future date becomes the current time in the site
-     * timezone. A past date (an older draft being released, an import) is kept.
-     *
-     * @param array<string, mixed> $meta
-     * @return array<string, mixed>
-     */
-    private function withPublishedAt(array $meta): array
+    #[Get]
+    #[Post]
+    public function restore(string $file): Response
     {
-        $now = $this->saver->now();
-        $at = $meta['published_at'] ?? null;
-        $when = is_string($at) && $at !== '' ? Iso8601::parse($at) : null;
-        if ($when === null || $when > $now) {
-            $meta['published_at'] = $now->format('Y-m-d\TH:i:sP');
-        }
-        return $meta;
-    }
-
-    private function conflict(string $file, Document $mine, ConflictException $c, bool $publish): Response
-    {
-        try {
-            $theirs = Document::fromString($c->currentRaw, "posts/$file.md");
-        } catch (\Kip\Cms\FrontmatterException) {
-            $theirs = new Document(['title' => '(the newer file cannot be read as a post)'], $c->currentRaw);
-        }
-        return $this->screen->render('posts/conflict', 'Edit conflict', [
-            'nav' => 'posts',
-            'stem' => $file,
-            'mine' => $mine,
-            'theirs' => $theirs,
-            'theirHash' => $c->currentHash(),
-            'originalTitle' => $this->request->postStr('original_title'),
-            'publish' => $publish,
-        ], 409);
-    }
-
-    private function editor(string $file, Document $shown, Document $onDisk, ?ValidationReport $report, int $status = 200, ?string $originalTitle = null): Response
-    {
-        $authors = $this->db->all('SELECT id, name FROM authors ORDER BY name, id');
-        $author = $shown->meta['author'] ?? '';
-        $tags = $shown->meta['tags'] ?? [];
-        return $this->screen->render('posts/edit', 'Edit post', [
-            'nav' => 'posts',
-            'stem' => $file,
-            'doc' => $shown,
-            'slug' => is_string($shown->meta['slug'] ?? null) ? $shown->meta['slug'] : $shown->slug(),
-            'status' => (string) ($onDisk->meta['status'] ?? 'draft'),
-            'author' => is_string($author) ? $author : '',
-            'authors' => $authors,
-            'tags' => is_array($tags) ? implode(', ', array_map('strval', $tags)) : '',
-            'fileHash' => $onDisk->hash(),
-            'originalTitle' => $originalTitle ?? (string) ($onDisk->meta['title'] ?? ''),
-            'report' => $report,
-            'notice' => $this->notice(),
-        ], $status);
+        return $this->flow->restore(EditTarget::post($file));
     }
 
     private function notice(): string
     {
-        return self::NOTICES[$this->request->str('done')] ?? '';
+        return ['created' => 'Draft created.'][$this->request->str('done')] ?? '';
     }
 }
