@@ -73,10 +73,14 @@ return static function (array $config, ?Session $session = null): App {
     $app->route('/cms/events', EventsController::class, 'record');
     $app->route('/members/join', MembersController::class, 'join');
     $app->route('/', BlogController::class, 'home');
-    $app->route('/blog', BlogController::class, 'home');
+    $app->route('/page/<n>', BlogController::class, 'homePage');
+    $app->route('/blog', BlogController::class, 'blog');
     $app->route('/blog/<slug>', BlogController::class, 'show');
+    $app->route('/blog/page/<n>', BlogController::class, 'blogPage');
     $app->route('/tag/<tag>', BlogController::class, 'tag');
+    $app->route('/tag/<tag>/page/<n>', BlogController::class, 'tagPage');
     $app->route('/author/<id>', BlogController::class, 'author');
+    $app->route('/author/<id>/page/<n>', BlogController::class, 'authorPage');
     $app->route('/docs', DocsController::class, 'index');
     $app->route('/docs/search', DocsController::class, 'search');
     $app->route('/docs/<section>/<slug>', DocsController::class, 'show');

@@ -20,10 +20,9 @@ use Kip\Session;
  * skips what it already holds). targetPath() is the only place a route becomes a file path.
  *
  * The parity contract: each exported HTML file is byte-identical to what the dynamic route
- * answers for the same content state. Two deliberate differences exist, both because a static
- * host cannot do what PHP does: pagination links (?page=N, which static hosts ignore) become
- * the page/N directories the files live in, and the origin option points the form actions that
- * need PHP at the PHP origin.
+ * answers for the same content state. The one deliberate difference is the origin option, which
+ * points the form actions that need PHP at the PHP origin. Pagination needs no rewriting: the
+ * views emit /page/N paths, and those are the directories the files live in.
  */
 final class Exporter
 {
@@ -87,7 +86,7 @@ final class Exporter
 
     /**
      * The file a page lands in, relative to the output root. Pure.
-     * html: pretty URLs as a directory index, with listing page N under page/N.
+     * html: pretty URLs as a directory index (listing page N is the path /.../page/N, so it needs no special case).
      * file: the path itself (sitemap.xml). status: a flat NAME.html (404.html), never a directory.
      */
     public static function targetPath(Page $page): string
@@ -99,7 +98,7 @@ final class Exporter
             }
         }
         return match ($page->format) {
-            self::FORMAT_HTML => implode('/', [...$segments, ...($page->number() > 1 ? ['page', (string) $page->number()] : []), 'index.html']),
+            self::FORMAT_HTML => implode('/', [...$segments, 'index.html']),
             self::FORMAT_FILE => implode('/', $segments),
             self::FORMAT_STATUS => implode('/', $segments) . '.html',
             default => throw new BuildException("KIP_E_BUILD_FORMAT: unknown output format '{$page->format}'."),
@@ -118,7 +117,7 @@ final class Exporter
         $listing = function (string $path, int $count) use (&$pages): void {
             $last = max(1, (int) ceil($count / Query::PER_PAGE));
             for ($n = 1; $n <= $last; $n++) {
-                $pages[] = new Page($path, self::FORMAT_HTML, $n > 1 ? ['page' => (string) $n] : []);
+                $pages[] = new Page(Pagination::url($path, $n), self::FORMAT_HTML);
             }
         };
         $posts = (int) $this->scalar("SELECT COUNT(*) FROM content_index WHERE type = 'post' AND status = 'published'");
@@ -141,8 +140,9 @@ final class Exporter
         foreach ($tags as $r) {
             $listing('/tag/' . $r['tag'], (int) $r['n']);
         }
-        $authors = $this->rows("SELECT a.id, (SELECT COUNT(*) FROM content_index c WHERE c.author = a.id AND c.type = 'post' AND c.status = 'published') AS n
-                                  FROM authors a ORDER BY a.id");
+        // An author with no published post has nothing to list, so no page is exported for them.
+        $authors = $this->rows("SELECT a.id, COUNT(*) AS n FROM authors a JOIN content_index c ON c.author = a.id
+                                 WHERE c.type = 'post' AND c.status = 'published' GROUP BY a.id ORDER BY a.id");
         foreach ($authors as $r) {
             $listing('/author/' . $r['id'], (int) $r['n']);
         }
@@ -165,7 +165,7 @@ final class Exporter
         $clashes = [];
         foreach ($pages as $p) {
             $t = self::targetPath($p);
-            $label = $p->urlPath . ($p->number() > 1 ? '?page=' . $p->number() : '');
+            $label = $p->urlPath;
             if (isset($seen[$t])) {
                 $clashes[] = "$t ({$seen[$t]} and $label)";
             } else {
@@ -200,7 +200,7 @@ final class Exporter
                 throw new BuildException(sprintf('KIP_E_BUILD_RENDER: %s answered %d, expected %d.', $p->urlPath, $r['status'], $p->expect));
             }
             $t = self::targetPath($p);
-            $body = $p->format === self::FORMAT_HTML ? $this->pointFormsAtOrigin(self::rewritePagination($r['body'])) : $r['body'];
+            $body = $p->format === self::FORMAT_HTML ? $this->pointFormsAtOrigin($r['body']) : $r['body'];
             $files[$t] = new File($t, Delivery::contentType($t), Delivery::cacheControl($t), $body);
         }
         foreach ($this->generated() as $f) {
@@ -336,21 +336,6 @@ final class Exporter
         }
         ksort($files, SORT_STRING);
         return array_values($files);
-    }
-
-    /**
-     * Turns the listing addresses "BASE?page=N" into the directory the exported file lives in:
-     * "BASE/page/N" (BASE is "/" for the home feed), and "BASE?page=1" into BASE itself. It covers
-     * every quoted address, relative (pagination links) or absolute (canonical, social tags).
-     * The same rule targetPath() applies to files, so link and file cannot drift apart.
-     */
-    public static function rewritePagination(string $html): string
-    {
-        return (string) preg_replace_callback('#(["\'])((?:https?://[^/"\'\s?\#<>]+)?)(/[^"\'\s?\#<>]*)\?page=(\d+)(\#[^"\'\s<>]*)?\1#', static function (array $m): string {
-            [$q, $host, $path, $n, $frag] = [$m[1], $m[2], $m[3], (int) $m[4], $m[5] ?? ''];
-            $base = $path === '/' ? '' : $path;
-            return $q . $host . ($n > 1 ? $base . '/page/' . $n : ($base === '' ? '/' : $base)) . $frag . $q;
-        }, $html);
     }
 
     private function pointFormsAtOrigin(string $html): string

@@ -4,8 +4,10 @@ declare(strict_types=1);
 namespace App;
 
 use Kip\Cms\Analytics;
+use Kip\Cms\Pagination;
 use Kip\Cms\Settings;
 use Kip\Http\Request;
+use Kip\Http\Response;
 
 /** Layout data shared by every public page. */
 final class Frame
@@ -65,9 +67,29 @@ final class Frame
         return Analytics::snippet(Analytics::pageContext($row, $this->request->path, $this->settings->baseUrl(), $title, $kind));
     }
 
-    public static function page(Request $request): int
+    /**
+     * The old ?page=N form: a permanent redirect to the path form, or null when the query has no page.
+     * A value that is not a valid page number goes to the first page.
+     */
+    public static function legacyPage(Request $request, string $base): ?Response
     {
-        $p = $request->get['page'] ?? 1;
-        return is_string($p) && ctype_digit($p) && (int) $p >= 1 && (int) $p <= 10_000 ? (int) $p : 1;
+        if (!array_key_exists('page', $request->get)) {
+            return null;
+        }
+        $p = $request->get['page'];
+        return Response::redirect(Pagination::url($base, is_string($p) ? (Pagination::parse($p) ?? 1) : 1), 301);
+    }
+
+    /**
+     * The page a /page/N route segment names: an int to render, a redirect to the canonical
+     * spelling (page one, or leading zeros), or null for a 404.
+     */
+    public static function routePage(string $raw, string $base): int|Response|null
+    {
+        $n = Pagination::parse($raw);
+        if ($n === null) {
+            return null;
+        }
+        return $n === 1 || (string) $n !== $raw ? Response::redirect(Pagination::url($base, $n), 301) : $n;
     }
 }

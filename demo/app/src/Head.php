@@ -26,9 +26,9 @@ final class Head
     }
 
     /** @return array<string, mixed> */
-    public function home(int $page): array
+    public function home(int $page, string $base = '/'): array
     {
-        $isHome = $this->request->path === '/';
+        $isHome = $base === '/';
         return [
             'kind' => $isHome ? 'home' : 'collection', 'title' => $isHome ? $this->settings->name() : 'Blog', 'page' => $page,
             'crumbs' => $isHome ? [] : [['Home', '/'], ['Blog', '/blog']],
@@ -79,7 +79,7 @@ final class Head
     /** @return array<string, mixed> */
     public function tag(string $tag, int $page): array
     {
-        return ['kind' => 'collection', 'title' => "Tag: $tag", 'page' => $page, 'crumbs' => [['Home', '/'], ['Blog', '/blog'], ["Tag: $tag", $this->request->path]]];
+        return ['kind' => 'collection', 'title' => "Tag: $tag", 'page' => $page, 'crumbs' => [['Home', '/'], ['Blog', '/blog'], ["Tag: $tag", "/tag/$tag"]]];
     }
 
     /**
@@ -110,12 +110,11 @@ final class Head
         $base = $this->settings->baseUrl();
         $tz = $this->settings->timezone();
         $site = $this->settings->name();
-        $page = is_int($d['page'] ?? null) ? $d['page'] : 1;
         $path = $this->request->path;
         $url = '';
         if ($base !== '' && ($d['no_canonical'] ?? false) !== true) {
             $explicit = is_string($d['canonical'] ?? null) ? $d['canonical'] : '';
-            $url = preg_match('#^https?://#', $explicit) === 1 ? $explicit : $base . ($path === '/' ? '/' : $path) . ($page > 1 ? '?page=' . $page : '');
+            $url = preg_match('#^https?://#', $explicit) === 1 ? $explicit : $base . ($path === '/' ? '/' : $path);
         }
         $title = is_string($d['title'] ?? null) && $d['title'] !== '' ? $d['title'] : $site;
         $desc = is_string($d['description'] ?? null) && $d['description'] !== '' ? $d['description'] : $this->settings->description();

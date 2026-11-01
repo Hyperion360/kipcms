@@ -74,7 +74,7 @@ final class PublicRenderTest extends TestCase
             self::assertStringContainsString('<h1>Page Not Found</h1>', $r->body);
         }
         self::assertSame(404, $this->http->get('/pages/about')->status);
-        $past = $this->http->get('/', ['page' => '9']);
+        $past = $this->http->get('/page/9');
         self::assertSame(404, $past->status);
         self::assertStringContainsString('<h1>Page Not Found</h1>', $past->body);
     }
@@ -139,10 +139,36 @@ final class PublicRenderTest extends TestCase
         }
         $this->fx->reindex();
         $first = (new TestClient($this->fx->app(false)))->get('/');
-        self::assertStringContainsString('rel="next" href="/?page=2"', $first->body);
-        $second = (new TestClient($this->fx->app(false)))->get('/', ['page' => '2']);
+        self::assertStringContainsString('rel="next" href="/page/2"', $first->body);
+        $second = (new TestClient($this->fx->app(false)))->get('/page/2');
         self::assertSame(200, $second->status);
-        self::assertStringContainsString('rel="prev" href="/?page=1"', $second->body);
+        self::assertStringContainsString('rel="prev" href="/"', $second->body);
+    }
+
+    public function testPaginationUrlsAreRoutesAndTheOldQueryFormRedirectsToThem(): void
+    {
+        for ($i = 1; $i <= 12; $i++) {
+            $d = sprintf('2026-09-%02d', $i);
+            $this->fx->write("posts/$d-p$i.md", $this->fx->post("P$i", "{$d}T09:00:00Z", "tags: [bulk]\n"));
+        }
+        $this->fx->reindex();
+        $http = new TestClient($this->fx->app(false));
+        foreach ([['/', '2', '/page/2'], ['/blog', '2', '/blog/page/2'], ['/tag/bulk', '2', '/tag/bulk/page/2'], ['/blog', '1', '/blog'], ['/', '1', '/'], ['/blog', 'junk', '/blog']] as [$path, $n, $to]) {
+            $r = $http->get($path, ['page' => $n]);
+            self::assertSame(301, $r->status, "$path?page=$n");
+            self::assertSame($to, $r->headers['Location'] ?? null, "$path?page=$n");
+        }
+        foreach (['/page/2', '/blog/page/2', '/tag/bulk/page/2'] as $path) {
+            self::assertSame(200, $http->get($path)->status, $path);
+        }
+        foreach (['/page/1' => '/', '/blog/page/1' => '/blog', '/blog/page/02' => '/blog/page/2', '/tag/bulk/page/1' => '/tag/bulk'] as $from => $to) {
+            $r = $http->get($from);
+            self::assertSame(301, $r->status, $from);
+            self::assertSame($to, $r->headers['Location'] ?? null, $from);
+        }
+        foreach (['/page/abc', '/page/99', '/blog/page/99', '/page/0', '/tag/bulk/page/99', '/author/danilo/page/99'] as $path) {
+            self::assertSame(404, $http->get($path)->status, $path);
+        }
     }
 
     public function testRoutedHeadersAreSane(): void
@@ -155,8 +181,8 @@ final class PublicRenderTest extends TestCase
     {
         self::assertSame(200, $this->http->get('/author/danilo')->status);
         self::assertSame(200, $this->http->get('/author/quiet')->status, 'an author with no posts still has a page 1');
-        self::assertSame(404, $this->http->get('/author/danilo', ['page' => '9'])->status);
-        self::assertSame(404, $this->http->get('/', ['page' => '9'])->status);
-        self::assertSame(404, $this->http->get('/tag/cms', ['page' => '9'])->status);
+        self::assertSame(404, $this->http->get('/author/danilo/page/9')->status);
+        self::assertSame(404, $this->http->get('/page/9')->status);
+        self::assertSame(404, $this->http->get('/tag/cms/page/9')->status);
     }
 }

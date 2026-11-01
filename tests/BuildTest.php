@@ -74,7 +74,7 @@ final class BuildTest extends TestCase
         self::assertSame([], array_values(array_diff(
             ['index.html', 'blog/index.html', 'blog/alpha/index.html', 'blog/beta/index.html', 'blog/gamma/index.html', 'about/index.html',
                 'docs/index.html', 'docs/guide/install/index.html', 'docs/guide/config/index.html', 'docs/reference/cli/index.html', 'docs/reference/api/index.html',
-                'docs/search/index.html', 'search/index.html', 'tag/cms/index.html', 'tag/seo/index.html', 'author/danilo/index.html', 'author/quiet/index.html',
+                'docs/search/index.html', 'search/index.html', 'tag/cms/index.html', 'tag/seo/index.html', 'author/danilo/index.html',
                 'sitemap.xml', 'rss.xml', 'robots.txt', '404.html', 'search-index.json', '_redirects', '_headers'],
             $this->tree()
         )), 'every expected file exists');
@@ -97,9 +97,9 @@ final class BuildTest extends TestCase
     public function testTargetPathIsPureAndRefusesUnsafePaths(): void
     {
         self::assertSame('index.html', Exporter::targetPath(new Page('/', 'html')));
-        self::assertSame('page/3/index.html', Exporter::targetPath(new Page('/', 'html', ['page' => '3'])));
-        self::assertSame('blog/page/2/index.html', Exporter::targetPath(new Page('/blog', 'html', ['page' => '2'])));
-        self::assertSame('index.html', Exporter::targetPath(new Page('/', 'html', ['page' => '1'])));
+        self::assertSame('page/3/index.html', Exporter::targetPath(new Page('/page/3', 'html')));
+        self::assertSame('blog/page/2/index.html', Exporter::targetPath(new Page('/blog/page/2', 'html')));
+        self::assertSame('index.html', Exporter::targetPath(new Page('/', 'html')));
         self::assertSame('docs/a/b/index.html', Exporter::targetPath(new Page('/docs/a/b', 'html')));
         self::assertSame('sitemap.xml', Exporter::targetPath(new Page('/sitemap.xml', 'file')));
         self::assertSame('404.html', Exporter::targetPath(new Page('/404', 'status', [], 404)));
@@ -131,8 +131,9 @@ final class BuildTest extends TestCase
         }
         self::assertFileExists($this->out . '/tag/bulk/page/3/index.html');
         $dynamic = new TestClient($this->fx->app());
-        self::assertSame(Exporter::rewritePagination($dynamic->get('/tag/bulk', ['page' => '3'])->body), $this->read('tag/bulk/page/3/index.html'));
-        // Pagination links point at the directories the files live in, since a static host ignores ?page=N.
+        // The views emit /page/N themselves, so the dynamic answer and the file are the same bytes.
+        self::assertSame($dynamic->get('/tag/bulk/page/3')->body, $this->read('tag/bulk/page/3/index.html'));
+        self::assertSame($dynamic->get('/page/2')->body, $this->read('page/2/index.html'));
         $mid = $this->read('tag/bulk/page/2/index.html');
         self::assertStringContainsString('<a rel="prev" href="/tag/bulk">Newer Posts</a>', $mid);
         self::assertStringContainsString('<a rel="next" href="/tag/bulk/page/3">Older Posts</a>', $mid);
@@ -140,7 +141,7 @@ final class BuildTest extends TestCase
         self::assertStringContainsString('<a rel="prev" href="/">Newer Posts</a>', $this->read('page/2/index.html'));
         self::assertStringContainsString('<a rel="next" href="/page/3">Older Posts</a>', $this->read('page/2/index.html'));
         self::assertStringContainsString('<a rel="next" href="/blog/page/2">Older Posts</a>', $this->read('blog/index.html'));
-        self::assertStringContainsString('?page=2', $dynamic->get('/blog')->body, 'the dynamic site is unchanged');
+        self::assertStringContainsString('href="/blog/page/2"', $dynamic->get('/blog')->body, 'the dynamic site emits the same links');
     }
 
     public function testRedirectsFileMatchesTheTableRowForRow(): void
@@ -421,5 +422,14 @@ final class BuildTest extends TestCase
             self::assertSame(2, $code, $args);
             self::assertStringContainsString('Usage: php bin/kip cms:build', $out);
         }
+    }
+
+    public function testOnlyAuthorsWithPublishedPostsGetAPage(): void
+    {
+        $this->exporter()->build(new LocalDestination($this->out));
+        self::assertFileExists($this->out . '/author/danilo/index.html');
+        self::assertFileDoesNotExist($this->out . '/author/quiet/index.html');
+        $targets = array_map(static fn(Page $p): string => $p->urlPath, $this->exporter()->enumerate());
+        self::assertNotContains('/author/quiet', $targets);
     }
 }

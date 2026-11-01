@@ -26,7 +26,7 @@
       <nav aria-label="Primary">
         <strong><?= $this->e($site ?? '') ?></strong>
 <?php foreach ($nav ?? [] as $item):
-    $on = $item['href'] === '/' ? ($path ?? '') === '/' : str_starts_with((string) ($path ?? ''), $item['href']); ?>
+    $on = $item['href'] === '/' ? ($path ?? '') === '/' || str_starts_with((string) ($path ?? ''), '/page/') : str_starts_with((string) ($path ?? ''), $item['href']); ?>
         <a href="<?= $this->e($item['href']) ?>"<?= $on ? ' aria-current="page"' : '' ?>><?= $this->e($item['label']) ?></a>
 <?php endforeach; ?>
       </nav>

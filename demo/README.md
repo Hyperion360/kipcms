@@ -64,7 +64,7 @@ Redirects are permanent (301) by default and the page cache is cleared for you.
 
 What lands in the output: a directory with an `index.html` for every page, post, docs page, tag, author and listing page (`blog/page/2/index.html`), plus `sitemap.xml`, `rss.xml`, `robots.txt`, a flat `404.html`, `search-index.json`, a `_redirects` file built from the redirects table, a `_headers` file, and every file in `public/` except PHP files and dotfiles (uploads in `public/media/` ride along). A static file in `public/` wins over a generated page at the same path, and the build says so.
 
-Two things differ from the live render, because a static host cannot do what PHP does. Listing links of the form `?page=2` become `/page/2` (static hosts ignore query strings), and, when you set an origin, the members and search forms point at your PHP site. Everything else is byte-for-byte what the live site answers, and the test suite checks that.
+One thing differs from the live render, because a static host cannot do what PHP does: when you set an origin, the members and search forms point at your PHP site. Everything else is byte-for-byte what the live site answers, and the test suite checks that. Pagination needs no special case: listing pages are real paths (`/page/2`, `/blog/page/2`, `/tag/name/page/2`, `/author/id/page/2`), so the live site and the export link to the same addresses. The old `?page=2` form still works on the live site and answers with a 301 to the path form. An author with no published posts gets no exported page.
 
 Before it renders anything the build checks that no two routes would write the same file (a page with the slug `blog` and the blog listing, for example) and stops with both names if they would. A repeat build is cheap: a file the destination already holds with the same bytes is skipped and left untouched.
 
@@ -78,7 +78,7 @@ Before it renders anything the build checks that no two routes would write the s
 
 Scheduled posts go live when `cms:tick` runs, so on a cron the order is `php bin/kip cms:tick`, then `cms:build`, then the rsync.
 
-### Pruning stale files
+### Pruning Stale Files
 
 By default a build only adds and updates files. Pass `--prune` to also delete every file in the destination that this build did not produce, such as the page of a post you have since unpublished. It works for a local directory and for an S3-compatible bucket (a list request, then batched delete requests). It stays inside the destination: a local prune never follows a symlink out of `--out` (a symlink is removed as a link, its target is untouched), and an S3 prune only lists and deletes under `--s3-prefix`. A build that produced no files refuses to prune.
 

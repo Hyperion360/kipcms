@@ -13,7 +13,7 @@ final class Validator
 {
     public const TYPES = ['post', 'page', 'docs'];
     public const STATUSES = ['draft', 'scheduled', 'published'];
-    public const RESERVED_PAGE_SLUGS = ['blog', 'tag', 'author', 'docs', 'search', 'admin', 'sitemap.xml', 'rss.xml', 'robots.txt'];
+    public const RESERVED_PAGE_SLUGS = ['blog', 'page', 'tag', 'author', 'docs', 'search', 'admin', 'sitemap.xml', 'rss.xml', 'robots.txt'];
     public const MAX_TITLE = 160;
     public const MAX_SUMMARY = 160;
     public const MAX_TAGS = 8;

@@ -55,7 +55,7 @@ Search result pages are never page-cached. They carry `X-Robots-Tag: noindex`, w
 
     php bin/kip cms:build
 
-writes every public page, the sitemap, the feed, `robots.txt`, a `404.html`, a `search-index.json`, a `_redirects` file, and a `_headers` file to `dist/`. It reads the same index and runs the same controllers as the live site, and a test checks that the output matches the live render byte for byte, apart from pagination links and form targets that a static host cannot serve. Upload `dist/` with rsync, or send it straight to an S3-compatible bucket such as Cloudflare R2 with `--s3-bucket` and `--s3-endpoint`. Both flows, the flags, and the form caveats are written up in `demo/README.md`.
+writes every public page, the sitemap, the feed, `robots.txt`, a `404.html`, a `search-index.json`, a `_redirects` file, and a `_headers` file to `dist/`. It reads the same index and runs the same controllers as the live site, and a test checks that the output matches the live render byte for byte, apart from form targets that a static host cannot serve. Upload `dist/` with rsync, or send it straight to an S3-compatible bucket such as Cloudflare R2 with `--s3-bucket` and `--s3-endpoint`. Both flows, the flags, and the form caveats are written up in `demo/README.md`.
 
 The admin never ships static. Keep the PHP site somewhere private for writing, and publish the export.
 

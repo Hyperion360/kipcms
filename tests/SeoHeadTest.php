@@ -126,7 +126,7 @@ final class SeoHeadTest extends TestCase
         }
         $this->fx->reindex();
         $http = new TestClient($this->fx->app(false));
-        self::assertStringContainsString('<link rel="canonical" href="https://example.test/blog?page=2">', $http->get('/blog', ['page' => '2'])->body);
+        self::assertStringContainsString('<link rel="canonical" href="https://example.test/blog/page/2">', $http->get('/blog/page/2')->body);
         self::assertStringContainsString('<link rel="canonical" href="https://example.test/blog">', $http->get('/blog')->body);
     }
 

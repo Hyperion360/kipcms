@@ -27,11 +27,4 @@ final class Page
     {
         return $this->requestPath === '' ? $this->urlPath : $this->requestPath;
     }
-
-    /** The one-based page number of a paginated listing; 1 for everything else. */
-    public function number(): int
-    {
-        $n = $this->query['page'] ?? '1';
-        return ctype_digit($n) && (int) $n > 1 ? (int) $n : 1;
-    }
 }

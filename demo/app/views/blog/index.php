@@ -11,7 +11,7 @@
 <?php endforeach; ?>
 <?php if ($page > 1 || $hasNext): ?>
 <nav aria-label="Pagination">
-<?php if ($page > 1): ?><a rel="prev" href="<?= $this->e($base) ?>?page=<?= $page - 1 ?>">Newer Posts</a><?php endif; ?>
-<?php if ($hasNext): ?><a rel="next" href="<?= $this->e($base) ?>?page=<?= $page + 1 ?>">Older Posts</a><?php endif; ?>
+<?php if ($page > 1): ?><a rel="prev" href="<?= $this->e(\Kip\Cms\Pagination::url($base, $page - 1)) ?>">Newer Posts</a><?php endif; ?>
+<?php if ($hasNext): ?><a rel="next" href="<?= $this->e(\Kip\Cms\Pagination::url($base, $page + 1)) ?>">Older Posts</a><?php endif; ?>
 </nav>
 <?php endif; ?>
