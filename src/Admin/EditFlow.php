@@ -82,6 +82,10 @@ final class EditFlow
         }
 
         $violations = $intent === 'save' ? $this->validator->validate($candidate, $now) : $this->validator->forPublish($candidate, $now);
+        if ($intent === 'save' && $this->isDueButUnflipped($current, $candidate)) {
+            // The scheduler has not run yet. Editing the text must not demand a new date.
+            $violations = array_values(array_filter($violations, static fn(\Kip\Cms\Violation $v): bool => $v->code !== 'KIP_E_PUBLISHED_AT_PAST'));
+        }
         if ($intent === 'schedule' && $when === null) {
             $violations[] = new \Kip\Cms\Violation('KIP_E_PUBLISHED_AT_FORMAT', 'published_at', 'pick a date and time to schedule it, for example 2030-01-31 09:00', $candidate->path, null, 'published_at: ' . $now->format('Y-m-d\TH:i:sP'));
         }
@@ -99,6 +103,14 @@ final class EditFlow
         }
         $done = ['publish' => 'published', 'schedule' => 'scheduled'][$intent] ?? 'saved';
         return Response::redirect($t->url('edit') . "?done=$done");
+    }
+
+    /** The file already says scheduled and the save leaves published_at as it was. */
+    private function isDueButUnflipped(Document $current, Document $candidate): bool
+    {
+        return ($current->meta['status'] ?? null) === 'scheduled'
+            && ($candidate->meta['status'] ?? null) === 'scheduled'
+            && ($current->meta['published_at'] ?? null) === ($candidate->meta['published_at'] ?? null);
     }
 
     /** Back to a draft: no longer public, whatever it was. The date is kept for a later republish. */

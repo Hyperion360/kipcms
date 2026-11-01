@@ -151,4 +151,25 @@ final class SchedulingUiTest extends TestCase
         self::assertSame('published', $doc->meta['status']);
         self::assertSame(200, $this->public()->status);
     }
+
+    public function testADueButUnflippedScheduledPostCanStillBeSaved(): void
+    {
+        $this->schedule('2030-06-01T09:00');
+        // The time has passed but no tick has run yet.
+        $raw = (string) file_get_contents($this->file);
+        file_put_contents($this->file, str_replace('2030-06-01T09:00:00+00:00', '2020-06-01T09:00:00+00:00', $raw));
+        $this->fx->reindex();
+        $r = $this->http->postWithToken("/admin/cms/posts/save/{$this->stem}", $this->form(['body' => "Edited while due.\n"]) + ['file_hash' => Document::load($this->file)->hash()]);
+        self::assertSame(302, $r->status, $r->body);
+        self::assertSame("Edited while due.\n", Document::load($this->file)->body);
+        self::assertSame('scheduled', Document::load($this->file)->meta['status']);
+    }
+
+    public function testChangingTheTimeToAnotherPastValueIsStillRefused(): void
+    {
+        $this->schedule('2030-06-01T09:00');
+        $r = $this->schedule('2020-06-01T09:00');
+        self::assertSame(422, $r->status);
+        self::assertStringContainsString('KIP_E_PUBLISHED_AT_PAST', $r->body);
+    }
 }
