@@ -5,6 +5,7 @@ use App\Controllers\BlogController;
 use App\Controllers\DocsController;
 use App\Controllers\PageController;
 use App\Controllers\SearchController;
+use App\Controllers\SeoController;
 use Kip\App;
 use Kip\Cms\ContentDb;
 use Kip\Cms\Settings;
@@ -37,6 +38,9 @@ return static function (array $config, ?Session $session = null): App {
     $app->route('/docs/search', DocsController::class, 'search');
     $app->route('/docs/<section>/<slug>', DocsController::class, 'show');
     $app->route('/search', SearchController::class, 'index');
+    $app->route('/sitemap.xml', SeoController::class, 'sitemap');
+    $app->route('/rss.xml', SeoController::class, 'rss');
+    $app->route('/robots.txt', SeoController::class, 'robots');
     $app->route('/<slug>', PageController::class, 'show');
     return $app;
 };

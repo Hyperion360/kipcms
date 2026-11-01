@@ -17,21 +17,22 @@ final class Frame
         ['label' => 'Search', 'href' => '/search'],
     ];
 
-    public function __construct(private readonly Settings $settings, private readonly Request $request)
+    public function __construct(private readonly Settings $settings, private readonly Request $request, private readonly Head $head)
     {
     }
 
     /**
      * @param array<string, mixed> $extra
+     * @param array<string, mixed>|null $seo a Head descriptor; omitted means a noindex head (error pages)
      * @return array<string, mixed>
      */
-    public function with(string $title, array $extra = []): array
+    public function with(string $title, array $extra = [], ?array $seo = null): array
     {
         $site = $this->settings->name();
         return $extra + [
             'title' => $title === '' ? $site : $title . ' | ' . $site,
             'site' => $site,
-            'description' => $this->settings->description(),
+            'head' => $seo === null ? $this->head->notFound() : $this->head->block($seo),
             'nav' => self::NAV,
             'path' => $this->request->path,
         ];

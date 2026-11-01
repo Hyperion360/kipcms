@@ -97,7 +97,7 @@ final class Fixture
     /** A small but complete tree: posts, tags, authors, a page, drafts, scheduled content, docs. */
     public function seed(): void
     {
-        $this->write('settings.json', json_encode(['name' => 'Demo Site', 'description' => 'A demo.'], JSON_THROW_ON_ERROR));
+        $this->write('settings.json', json_encode(['name' => 'Demo Site', 'description' => 'A demo.', 'base_url' => 'https://example.test'], JSON_THROW_ON_ERROR));
         $this->write('authors/danilo.md', "---\nname: Danilo\nbio: Writes things\nurl: https://example.com\n---\nAbout.\n");
         $this->write('authors/quiet.md', "---\nname: Quiet One\n---\nNo posts.\n");
         $this->write('posts/2026-10-27-alpha.md', $this->post('Alpha', '2026-10-27T09:00:00Z', "tags: [cms, seo]\n", "# Heading\n\nHello **world** with a searchable zebra.\n"));

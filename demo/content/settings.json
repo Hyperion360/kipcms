@@ -1,4 +1,6 @@
 {
     "name": "KipCMS Demo",
-    "description": "A files-first site on the Kip framework."
+    "description": "A files-first site on the Kip framework.",
+    "base_url": "http://localhost:8080",
+    "org_type": "Organization"
 }

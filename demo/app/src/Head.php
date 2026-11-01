@@ -1,0 +1,210 @@
+<?php
+declare(strict_types=1);
+
+namespace App;
+
+use Kip\Cms\Iso8601;
+use Kip\Cms\Seo\JsonLd;
+use Kip\Cms\Seo\Meta;
+use Kip\Cms\Settings;
+use Kip\Http\Request;
+
+/**
+ * Turns a page's data into its head block: meta tags plus one JSON-LD script.
+ * Each page-type method returns a small descriptor; block() renders it.
+ * Everything comes from the index row, the settings file and the request path
+ * (never the Host header, so a cached page cannot be poisoned), which keeps
+ * the block identical across cache hits.
+ *
+ * Without a base_url in settings.json there is no absolute URL to give, so
+ * canonical, og:url and JSON-LD are omitted and only the safe tags remain.
+ */
+final class Head
+{
+    public function __construct(private readonly Settings $settings, private readonly Request $request)
+    {
+    }
+
+    /** @return array<string, mixed> */
+    public function home(int $page): array
+    {
+        $isHome = $this->request->path === '/';
+        return [
+            'kind' => $isHome ? 'home' : 'collection', 'title' => $isHome ? $this->settings->name() : 'Blog', 'page' => $page,
+            'crumbs' => $isHome ? [] : [['Home', '/'], ['Blog', '/blog']],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    public function post(array $row): array
+    {
+        $author = [
+            'name' => self::s($row, 'author_name'), 'bio' => self::s($row, 'author_bio'), 'url' => self::s($row, 'author_url'),
+            'meta' => $row['author_meta'] ?? null,
+        ];
+        return $this->article('post', $row, [['Home', '/'], ['Blog', '/blog']]) + [
+            'author' => $this->person(self::s($row, 'author'), $author),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    public function page(array $row): array
+    {
+        $d = $this->article('page', $row, [['Home', '/']]);
+        $d['type'] = 'website';
+        return $d;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    public function docs(array $row): array
+    {
+        return $this->article('docs', $row, [['Home', '/'], ['Docs', '/docs'], [self::s($row, 'docs_section'), '/docs']]);
+    }
+
+    /** @return array<string, mixed> */
+    public function docsIndex(): array
+    {
+        return ['kind' => 'collection', 'title' => 'Docs', 'crumbs' => [['Home', '/'], ['Docs', '/docs']]];
+    }
+
+    /** @return array<string, mixed> */
+    public function tag(string $tag, int $page): array
+    {
+        return ['kind' => 'collection', 'title' => "Tag: $tag", 'page' => $page, 'crumbs' => [['Home', '/'], ['Blog', '/blog'], ["Tag: $tag", $this->request->path]]];
+    }
+
+    /**
+     * @param array<string, mixed> $row an authors row (Query::author)
+     * @return array<string, mixed>
+     */
+    public function author(array $row, int $page = 1): array
+    {
+        $person = $this->person(self::s($row, 'id'), $row);
+        return ['kind' => 'author', 'title' => self::s($row, 'name'), 'description' => mb_substr(self::s($row, 'bio'), 0, 160), 'page' => $page, 'author' => $person];
+    }
+
+    /** @return array<string, mixed> */
+    public function search(string $title): array
+    {
+        return ['kind' => 'search', 'title' => $title, 'noindex' => true, 'crumbs' => [['Home', '/'], [$title, $this->request->path]]];
+    }
+
+    /** Error pages: never indexed, no canonical, no structured data. */
+    public function notFound(): string
+    {
+        return $this->block(['kind' => 'none', 'title' => 'Not Found', 'noindex' => true, 'no_canonical' => true]);
+    }
+
+    /** @param array<string, mixed> $d a descriptor from one of the page-type methods */
+    public function block(array $d): string
+    {
+        $base = $this->settings->baseUrl();
+        $tz = $this->settings->timezone();
+        $site = $this->settings->name();
+        $page = is_int($d['page'] ?? null) ? $d['page'] : 1;
+        $path = $this->request->path;
+        $url = '';
+        if ($base !== '' && ($d['no_canonical'] ?? false) !== true) {
+            $explicit = is_string($d['canonical'] ?? null) ? $d['canonical'] : '';
+            $url = preg_match('#^https?://#', $explicit) === 1 ? $explicit : $base . ($path === '/' ? '/' : $path) . ($page > 1 ? '?page=' . $page : '');
+        }
+        $title = is_string($d['title'] ?? null) && $d['title'] !== '' ? $d['title'] : $site;
+        $desc = is_string($d['description'] ?? null) && $d['description'] !== '' ? $d['description'] : $this->settings->description();
+        $image = is_string($d['og_image'] ?? null) && $d['og_image'] !== '' && $base !== ''
+            ? (preg_match('#^https?://#', $d['og_image']) === 1 ? $d['og_image'] : $base . '/' . ltrim($d['og_image'], '/'))
+            : '';
+        $published = is_string($d['published'] ?? null) && $d['published'] !== '' ? (Iso8601::inZone($d['published'], $tz) ?? '') : '';
+        $modified = is_string($d['modified'] ?? null) && $d['modified'] !== '' ? (Iso8601::inZone($d['modified'], $tz) ?? '') : '';
+        if ($modified === '') {
+            $modified = $published;
+        }
+        $noindex = ($d['noindex'] ?? false) === true;
+
+        $html = Meta::tags([
+            'site_name' => $site, 'title' => $title, 'description' => $desc, 'canonical' => $url, 'noindex' => $noindex,
+            'type' => is_string($d['type'] ?? null) ? $d['type'] : '', 'image' => $image, 'published' => $published, 'modified' => $modified,
+        ]);
+        if ($url === '' || ($d['kind'] ?? 'none') === 'none') {
+            return $html;
+        }
+
+        $crumbs = [];
+        foreach (is_array($d['crumbs'] ?? null) ? $d['crumbs'] : [] as $c) {
+            if (is_array($c) && is_string($c[0] ?? null) && is_string($c[1] ?? null)) {
+                $crumbs[] = ['name' => $c[0], 'url' => $base . ($c[1] === '/' ? '/' : $c[1])];
+            }
+        }
+        $kind = (string) $d['kind'];
+        return $html . JsonLd::script([
+            'kind' => $kind, 'base' => $base, 'site' => $site, 'description' => $desc, 'url' => $url, 'title' => $title,
+            'org' => ['type' => $this->settings->orgType(), 'name' => $this->settings->orgName()],
+            'published' => $published, 'modified' => $modified, 'image' => $image,
+            'schema_type' => is_string($d['schema_type'] ?? null) ? $d['schema_type'] : '',
+            'author' => is_array($d['author'] ?? null) ? $d['author'] : [], 'crumbs' => $crumbs,
+        ]);
+    }
+
+    /**
+     * The Person descriptor JsonLd expects, or [] when the author is unknown.
+     *
+     * @param array<string, mixed> $fields name, bio, url (and meta) of the author
+     * @return array<string, mixed>
+     */
+    private function person(string $id, array $fields): array
+    {
+        $name = self::s($fields, 'name');
+        if ($id === '' || $name === '') {
+            return [];
+        }
+        $meta = $this->decode($fields['meta'] ?? null);
+        return ['id' => $id, 'name' => $name, 'url' => self::s($fields, 'url'), 'bio' => self::s($fields, 'bio'), 'same_as' => is_array($meta['same_as'] ?? null) ? $meta['same_as'] : []];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @param list<array{0: string, 1: string}> $crumbs ancestors; the page itself is appended
+     * @return array<string, mixed>
+     */
+    private function article(string $kind, array $row, array $crumbs): array
+    {
+        $meta = $this->decode($row['meta'] ?? null);
+        $title = self::s($row, 'title');
+        return [
+            'kind' => $kind,
+            'type' => 'article',
+            'title' => $title,
+            'description' => self::s($row, 'summary'),
+            'noindex' => (int) ($row['noindex'] ?? 0) === 1,
+            'og_image' => self::s($row, 'og_image'),
+            'published' => self::s($row, 'published_at_utc'),
+            'modified' => self::s($row, 'updated_at'),
+            'canonical' => is_string($meta['canonical'] ?? null) ? $meta['canonical'] : '',
+            'schema_type' => is_string($meta['schema_type'] ?? null) ? $meta['schema_type'] : '',
+            'crumbs' => [...$crumbs, [$title, $this->request->path]],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function decode(mixed $json): array
+    {
+        $d = is_string($json) ? json_decode($json, true) : $json;
+        return is_array($d) ? $d : [];
+    }
+
+    /** @param array<string, mixed> $row */
+    private static function s(array $row, string $key): string
+    {
+        return is_scalar($row[$key] ?? null) ? (string) $row[$key] : '';
+    }
+}

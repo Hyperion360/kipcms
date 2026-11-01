@@ -44,7 +44,8 @@ final class PublicRenderTest extends TestCase
         }
         self::assertMatchesRegularExpression('#<a href="/blog" aria-current="page">Blog</a>#', $body);
         self::assertDoesNotMatchRegularExpression('#<a href="/" aria-current#', $body);
-        self::assertStringNotContainsString('<script', $body);
+        self::assertSame(1, substr_count($body, '<script'), 'the only script is the JSON-LD block');
+        self::assertStringContainsString('<script type="application/ld+json">', $body);
     }
 
     public function testPostRendersAsArticleWithRelatedAsideAndTags(): void

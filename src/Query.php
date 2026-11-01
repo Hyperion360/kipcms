@@ -42,7 +42,7 @@ final class Query
         $related = self::RELATED;
         return [
             "SELECT ci.path, ci.slug, ci.title, ci.summary, ci.author, a.name AS author_name, ci.published_at, ci.published_at_utc,
-                    ci.updated_at, ci.og_image, ci.noindex, ci.meta, h.html,
+                    ci.updated_at, ci.og_image, ci.noindex, ci.meta, a.bio AS author_bio, a.url AS author_url, a.meta AS author_meta, h.html,
                     (SELECT json_group_array(json_object('slug', rel.slug, 'title', rel.title))
                        FROM (SELECT r.slug, r.title
                                FROM content_tags t1
@@ -64,7 +64,7 @@ final class Query
     public static function pageSql(string $slug): array
     {
         return [
-            "SELECT ci.path, ci.slug, ci.title, ci.summary, ci.updated_at, ci.og_image, ci.noindex, ci.meta, h.html
+            "SELECT ci.path, ci.slug, ci.title, ci.summary, ci.published_at_utc, ci.updated_at, ci.og_image, ci.noindex, ci.meta, h.html
                FROM content_index ci
                JOIN content_html h ON h.path = ci.path
               WHERE ci.type = 'page' AND ci.slug = ? AND ci.status != 'draft' AND ci.status = 'published'",
@@ -178,7 +178,7 @@ final class Query
     public static function docsPageSql(string $section, string $slug): array
     {
         return [
-            "SELECT ci.path, ci.slug, ci.title, ci.summary, ci.docs_section, ci.updated_at, ci.og_image, ci.noindex, ci.meta, h.html,
+            "SELECT ci.path, ci.slug, ci.title, ci.summary, ci.docs_section, ci.published_at_utc, ci.updated_at, ci.og_image, ci.noindex, ci.meta, h.html,
                     (" . self::sidebarFold() . ") AS sidebar_json
                FROM content_index ci
                JOIN content_html h ON h.path = ci.path

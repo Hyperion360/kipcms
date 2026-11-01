@@ -7,10 +7,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?= $this->e($title ?? 'Site') ?></title>
-<?php if (($description ?? '') !== ''): ?>
-  <meta name="description" content="<?= $this->e($description) ?>">
-<?php endif; ?>
-  <link rel="icon" href="data:,">
+<?= $head ?? '' ?>  <link rel="icon" href="data:,">
   <style>
     body{font:1rem/1.6 system-ui,sans-serif;margin:0;color:#1a1a1a;background:#fff}
     a{color:#0b5cad}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Frame;
+use App\Head;
 use Kip\Cms\Query;
 use Kip\Http\Request;
 use Kip\Http\Response;
@@ -15,6 +16,7 @@ final class SearchController
         private readonly Query $query,
         private readonly View $view,
         private readonly Frame $frame,
+        private readonly Head $head,
         private readonly Request $request,
     ) {
     }
@@ -24,6 +26,6 @@ final class SearchController
         $q = trim($this->request->str('q'));
         return new Response($this->view->render('search', $this->frame->with('Search', [
             'q' => $q, 'results' => $q === '' ? [] : $this->query->search($q),
-        ])));
+        ], $this->head->search('Search'))));
     }
 }

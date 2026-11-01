@@ -42,6 +42,18 @@ final class Settings
         return rtrim($this->text('base_url', ''), '/');
     }
 
+    /** "Organization" (default) or "Person" for a solo site; the JSON-LD publisher type. */
+    public function orgType(): string
+    {
+        return strtolower($this->text('org_type', 'Organization')) === 'person' ? 'Person' : 'Organization';
+    }
+
+    /** Publisher name for JSON-LD; defaults to the site name. */
+    public function orgName(): string
+    {
+        return $this->text('org_name', $this->name());
+    }
+
     public function timezone(): string
     {
         return $this->text('timezone', 'UTC');
