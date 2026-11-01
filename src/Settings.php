@@ -77,6 +77,11 @@ final class Settings
         if (!is_dir($this->contentDir) && !@mkdir($this->contentDir, 0775, true) && !is_dir($this->contentDir)) {
             throw new \RuntimeException('cannot create ' . $this->contentDir);
         }
+        // The same lock the Saver takes, so a settings write never lands in the middle of a content save.
+        $lock = @fopen($this->contentDir . '/.kip-save.lock', 'c');
+        if ($lock === false || !flock($lock, LOCK_EX)) {
+            throw new \RuntimeException('cannot lock the content directory for a settings write');
+        }
         $tmp = $this->contentDir . '/.settings.json.tmp.' . bin2hex(random_bytes(6));
         try {
             if (file_put_contents($tmp, $json) !== strlen($json)) {
@@ -92,6 +97,8 @@ final class Settings
             if (is_file($tmp)) {
                 @unlink($tmp);
             }
+            flock($lock, LOCK_UN);
+            fclose($lock);
         }
     }
 
