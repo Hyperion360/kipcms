@@ -6,3 +6,4 @@ AGENTS.local.md
 .DS_Store
 .gstack/
 tmp/
+.phpunit.result.cache
