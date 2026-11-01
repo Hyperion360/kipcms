@@ -311,4 +311,56 @@ final class ValidatorTest extends TestCase
         $this->assertTrue($a < $b);
         $this->assertTrue(Iso8601::toUtc($a) > Iso8601::toUtc($b));
     }
+
+    /** @return array<string, array{0: string, 1: bool}> */
+    public static function sections(): array
+    {
+        return [
+            'plain' => ['guide', true],
+            'hyphen and underscore' => ['getting-started_2', true],
+            'spaces and capitals' => ['Getting Started', false],
+            'trailing newline' => ["guide\n", false],
+            'nested' => ['a/b', false],
+            'leading hyphen' => ['-guide', false],
+            'double hyphen' => ['a--b', false],
+        ];
+    }
+
+    #[DataProvider('sections')]
+    public function testDocsSectionMustBeSomethingTheRouterCanServe(string $section, bool $ok): void
+    {
+        $codes = $this->codes(['type' => 'docs', 'docs' => ['section' => $section, 'order' => 1]] + self::valid());
+        $this->assertSame($ok ? [] : ['KIP_E_DOCS_SECTION_FORMAT'], $codes);
+        $this->assertSame($ok, preg_match(Validator::SEGMENT_RE, $section) === 1);
+    }
+
+    public function testSlugAndTagPatternsRejectATrailingNewline(): void
+    {
+        $this->assertContains('KIP_E_SLUG_FORMAT', $this->codes(['slug' => "good-slug\n"] + self::valid()));
+        $this->assertContains('KIP_E_TAG_FORMAT', $this->codes(['tags' => ["cms\n"]] + self::valid()));
+    }
+
+    /** @return array<string, array{0: string, 1: list<string>}> */
+    public static function publishedAtForms(): array
+    {
+        return [
+            'date only is UTC midnight' => ['2026-10-27', []],
+            'with Z' => ['2026-10-27T09:00:00Z', []],
+            'with offset' => ['2026-10-27T09:00:00-05:00', []],
+            'time without offset' => ['2026-10-27T09:00:00', ['KIP_E_PUBLISHED_AT_TIMEZONE']],
+            'short time without offset' => ['2026-10-27 09:00', ['KIP_E_PUBLISHED_AT_TIMEZONE']],
+        ];
+    }
+
+    /** @param list<string> $expected */
+    #[DataProvider('publishedAtForms')]
+    public function testATimeWithoutAnOffsetIsRefusedWithATeachingHint(string $value, array $expected): void
+    {
+        $this->assertSame($expected, $this->codes(['published_at' => $value] + self::valid()));
+        if ($expected !== []) {
+            $viol = $this->v->validate(new Document(['published_at' => $value] + self::valid(), ''), $this->now);
+            $this->assertStringContainsString('Z', (string) $viol[0]->hint);
+            $this->assertStringContainsString('-05:00', (string) $viol[0]->hint);
+        }
+    }
 }

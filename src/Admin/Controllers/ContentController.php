@@ -9,6 +9,7 @@ use Kip\Cms\Admin\Gate;
 use Kip\Cms\Admin\Saver;
 use Kip\Cms\Admin\Screen;
 use Kip\Cms\Document;
+use Kip\Cms\Validator;
 use Kip\Database;
 use Kip\Http\Request;
 use Kip\Http\Response;
@@ -25,7 +26,7 @@ use Kip\Routing\Post;
 final class ContentController
 {
     private const PER_PAGE = 30;
-    private const SECTION = '/^[a-z0-9]+(-[a-z0-9]+)*$/';
+    private const SECTION = Validator::SEGMENT_RE;
 
     public function __construct(
         private readonly Gate $gate,
@@ -93,7 +94,7 @@ final class ContentController
         $docs = $in['type'] === 'docs';
         if ($docs) {
             if (preg_match(self::SECTION, $in['section']) !== 1 || strlen($in['section']) > 40 || $in['section'] === 'pages') {
-                $errors[] = 'The section may only contain a-z, 0-9 and single hyphens, up to 40 characters, and cannot be "pages". Example: guide';
+                $errors[] = 'The section may only contain a-z, 0-9 and single hyphens or underscores, up to 40 characters, and cannot be "pages". Example: guide';
             }
             if (preg_match('/^-?\d{1,9}$/', $in['order']) !== 1) {
                 $errors[] = 'The order must be a whole number. Lower numbers come first.';

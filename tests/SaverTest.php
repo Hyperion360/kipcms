@@ -206,4 +206,17 @@ final class SaverTest extends TestCase
         $this->saver->write($rel, $draft->withMeta(array_merge($draft->meta, ['slug' => 'e'])), 'a', 'save');
         self::assertArrayNotHasKey('aliases', ($this->saver->load($rel) ?? self::fail('missing'))->meta);
     }
+
+    public function testEditablePathGrammarIsStrictAndMatchesTheRouter(): void
+    {
+        $ok = ['posts/hello.md', 'docs/guide/start_here.md', 'docs/get_going/a.md', 'authors/jane-doe.md'];
+        $bad = ["posts/hello.md\n", 'docs/Getting Started/a.md', 'docs/guide/Start.md', 'posts/-x.md', 'docs/a/b/c.md', 'posts/x--y.md'];
+        $r = new \ReflectionClassConstant(\Kip\Cms\Admin\Saver::class, 'REL');
+        foreach ($ok as $p) {
+            self::assertSame(1, preg_match((string) $r->getValue(), $p), $p);
+        }
+        foreach ($bad as $p) {
+            self::assertSame(0, preg_match((string) $r->getValue(), $p), json_encode($p));
+        }
+    }
 }

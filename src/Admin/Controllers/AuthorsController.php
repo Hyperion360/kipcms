@@ -18,7 +18,7 @@ use Kip\Routing\Post;
 final class AuthorsController
 {
     private const NOTICES = ['created' => 'Author created.', 'saved' => 'Author saved.', 'deleted' => 'Author deleted. The old file is kept in history.'];
-    private const ID = '/^[a-z0-9]+(-[a-z0-9]+)*$/';
+    private const ID = '/^[a-z0-9]+(-[a-z0-9]+)*$/D';
 
     public function __construct(
         private readonly Gate $gate,

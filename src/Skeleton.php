@@ -23,14 +23,14 @@ final class Skeleton
         if (!in_array($type, Validator::TYPES, true)) {
             throw new \InvalidArgumentException('type must be one of ' . implode(', ', Validator::TYPES));
         }
-        if (preg_match('/^[a-z0-9-]+$/', $slug) !== 1) {
+        if (preg_match('/^[a-z0-9-]+$/D', $slug) !== 1) {
             throw new \InvalidArgumentException("slug '$slug' may only contain a-z, 0-9 and hyphens");
         }
         if ($type === 'page' && in_array($slug, Validator::RESERVED_PAGE_SLUGS, true)) {
             throw new \InvalidArgumentException("'$slug' is a reserved route prefix and cannot be a page slug");
         }
-        if ($type === 'docs' && preg_match('/^[a-z0-9-]+$/', $section) !== 1) {
-            throw new \InvalidArgumentException('a docs page needs --section=<name> (a-z, 0-9 and hyphens)');
+        if ($type === 'docs' && preg_match(Validator::SEGMENT_RE, $section) !== 1) {
+            throw new \InvalidArgumentException('a docs page needs --section=<name> (a-z, 0-9, hyphens and underscores)');
         }
         if ($type !== 'docs' && $section !== '') {
             throw new \InvalidArgumentException('--section only applies to docs pages');

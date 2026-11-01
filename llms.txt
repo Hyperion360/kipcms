@@ -43,7 +43,7 @@ Frontmatter keys (grammar: `key: value`, inline lists `[a, b]`, one nesting leve
     slug                     a-z 0-9 hyphen; defaults from title, then file name minus date prefix
     type                     post | page | docs (default post)
     status                   draft | scheduled | published
-    published_at             ISO 8601; required to publish; future for scheduled; no offset means UTC
+    published_at             ISO 8601; required to publish; future for scheduled; a bare date is UTC midnight, a time needs Z or an offset
     updated_at               ISO 8601; set by the admin; sitemap lastmod
     author                   id of a file in authors/; required to publish
     summary                  1-160 characters; required to publish; the meta description
@@ -68,7 +68,7 @@ Settings keys: name, description, base_url, org_type (Organization | Person), or
 Reserved page slugs: blog, tag, author, docs, search, admin, sitemap.xml, rss.xml, robots.txt.
 Unknown keys are preserved.
 
-Publish gate codes: KIP_E_TYPE_INVALID, KIP_E_STATUS_INVALID, KIP_E_TITLE_REQUIRED, KIP_E_TITLE_LENGTH, KIP_E_SLUG_FORMAT, KIP_E_SLUG_REQUIRED, KIP_E_SLUG_RESERVED, KIP_E_SLUG_COLLISION, KIP_E_PUBLISHED_AT_REQUIRED, KIP_E_PUBLISHED_AT_FORMAT, KIP_E_PUBLISHED_AT_PAST, KIP_E_SUMMARY_REQUIRED, KIP_E_SUMMARY_LENGTH, KIP_E_AUTHOR_REQUIRED, KIP_E_AUTHOR_UNKNOWN, KIP_E_TAG_FORMAT, KIP_E_TAG_DUPLICATE, KIP_E_TAGS_MAX, KIP_E_OG_IMAGE_MISSING, KIP_E_DOCS_SECTION_REQUIRED, KIP_E_DOCS_ORDER_REQUIRED, KIP_E_CANONICAL_URL, KIP_E_NOINDEX_TYPE, KIP_E_FIELD_TYPE. Drafts are exempt from the title, summary, author, og_image, and date rules.
+Publish gate codes: KIP_E_TYPE_INVALID, KIP_E_STATUS_INVALID, KIP_E_TITLE_REQUIRED, KIP_E_TITLE_LENGTH, KIP_E_SLUG_FORMAT, KIP_E_SLUG_REQUIRED, KIP_E_SLUG_RESERVED, KIP_E_SLUG_COLLISION, KIP_E_PUBLISHED_AT_REQUIRED, KIP_E_PUBLISHED_AT_FORMAT, KIP_E_PUBLISHED_AT_PAST, KIP_E_PUBLISHED_AT_TIMEZONE, KIP_E_SUMMARY_REQUIRED, KIP_E_SUMMARY_LENGTH, KIP_E_AUTHOR_REQUIRED, KIP_E_AUTHOR_UNKNOWN, KIP_E_TAG_FORMAT, KIP_E_TAG_DUPLICATE, KIP_E_TAGS_MAX, KIP_E_OG_IMAGE_MISSING, KIP_E_DOCS_SECTION_REQUIRED, KIP_E_DOCS_SECTION_FORMAT, KIP_E_DOCS_ORDER_REQUIRED, KIP_E_CANONICAL_URL, KIP_E_NOINDEX_TYPE, KIP_E_FIELD_TYPE. Drafts are exempt from the title, summary, author, og_image, and date rules.
 
 Public routes: /, /blog, /blog/<slug>, /tag/<tag>, /author/<id>, /docs, /docs/<section>/<slug>, /docs/search?q=, /search?q=, /<page-slug>, /sitemap.xml, /rss.xml, /robots.txt.
 

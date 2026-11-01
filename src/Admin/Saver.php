@@ -10,6 +10,7 @@ use Kip\Cms\RedirectException;
 use Kip\Cms\Redirects;
 use Kip\Cms\Revisions;
 use Kip\Cms\Settings;
+use Kip\Cms\Validator;
 
 /**
  * The only way the admin changes a content file. One write runs these steps in this order,
@@ -35,7 +36,7 @@ final class Saver
 {
     public const PENDING = 'purge_pending';
     /** posts/x.md, pages/x.md, authors/x.md or docs/<section>/x.md: the files the admin may write. */
-    private const REL = '~^(?:(?:posts|pages|authors)/[a-z0-9]+(?:[-_][a-z0-9]+)*|docs/[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:[-_][a-z0-9]+)*)\.md$~';
+    private const REL = '~^(?:(?:posts|pages|authors)/' . Validator::SEGMENT . '|docs/' . Validator::SEGMENT . '/' . Validator::SEGMENT . ')\.md$~D';
 
     private readonly string $root;
     /** @var \Closure(): int */

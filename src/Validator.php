@@ -18,7 +18,16 @@ final class Validator
     public const MAX_SUMMARY = 160;
     public const MAX_TAGS = 8;
 
-    private const SLUG = '/^[a-z0-9-]+$/';
+    /**
+     * The one URL-segment grammar, shared by the Validator (docs.section), the Saver (editable
+     * file paths) and the admin (new docs section). Lowercase letters and digits, words joined
+     * by a single hyphen or underscore, no leading or trailing joiner, no slash, no space. It is
+     * a strict subset of what the router's path whitelist (Router::PATH) can serve as one segment.
+     */
+    public const SEGMENT = '[a-z0-9]+(?:[-_][a-z0-9]+)*';
+    public const SEGMENT_RE = '/^' . self::SEGMENT . '$/D';
+
+    private const SLUG = '/^[a-z0-9-]+$/D';
 
     public function __construct(private readonly \PDO $db)
     {
@@ -117,6 +126,10 @@ final class Validator
             }
         } elseif (!is_string($pub) || ($when = Iso8601::parse($pub)) === null) {
             $add('KIP_E_PUBLISHED_AT_FORMAT', 'published_at', 'published_at is not ISO 8601', 'published_at: ' . $now->format('Y-m-d\TH:i:sP'));
+        } elseif (preg_match('/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/D', $pub) === 1) {
+            // A bare date is UTC midnight and unambiguous enough. A clock time with no offset
+            // would be read as UTC, which is rarely what the author in another timezone meant.
+            $add('KIP_E_PUBLISHED_AT_TIMEZONE', 'published_at', 'published_at has a time but no timezone offset, so it would be read as UTC', "add the offset: {$pub}Z for UTC, or for example {$pub}-05:00 for a site five hours behind UTC");
         } elseif ($status === 'scheduled' && $when <= $now) {
             $add('KIP_E_PUBLISHED_AT_PAST', 'published_at', 'a scheduled post needs a future published_at', 'pick a time after ' . $now->format('Y-m-d\TH:i:sP') . ' or set status: published');
         }
@@ -190,6 +203,9 @@ final class Validator
             $docs = $m['docs'] ?? null;
             if (!is_array($docs) || !isset($docs['section']) || !is_string($docs['section']) || $docs['section'] === '') {
                 $add('KIP_E_DOCS_SECTION_REQUIRED', is_array($docs) ? 'docs.section' : 'docs', 'docs pages need docs.section', "docs:\n  section: guide\n  order: 1");
+            } elseif (preg_match(self::SEGMENT_RE, $docs['section']) !== 1) {
+                $fix = trim(Document::slugify($docs['section']), '-');
+                $add('KIP_E_DOCS_SECTION_FORMAT', 'docs.section', "docs.section '{$docs['section']}' cannot be served as one URL segment: use lowercase a-z, 0-9, hyphens and underscores, no spaces or slashes", $fix !== '' ? "section: $fix" : null);
             }
             if (!is_array($docs) || !isset($docs['order']) || !is_int($docs['order'])) {
                 $add('KIP_E_DOCS_ORDER_REQUIRED', is_array($docs) ? 'docs.order' : 'docs', 'docs pages need an integer docs.order', "docs:\n  section: guide\n  order: 1");

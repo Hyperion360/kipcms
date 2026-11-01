@@ -35,7 +35,7 @@ The folders are a convention. What decides how a file is treated is its `type` k
 | `slug` | string | Lowercase letters, digits, and hyphens. If missing, it comes from the title, then from the file name without its date prefix. |
 | `type` | `post`, `page`, `docs` | Defaults to `post`. |
 | `status` | `draft`, `scheduled`, `published` | Only `published` files are public. |
-| `published_at` | ISO 8601 date or datetime | Required to publish. A scheduled file needs a date in the future. Without an offset the time is read as UTC. |
+| `published_at` | ISO 8601 date or datetime | Required to publish. A scheduled file needs a date in the future. A date alone (`2026-10-28`) means midnight UTC. A time must carry an offset (`Z` or `-05:00`); a time without one is rejected with `KIP_E_PUBLISHED_AT_TIMEZONE`, because it would silently be read as UTC. |
 | `updated_at` | ISO 8601 | Set by the admin when it saves. Used as `dateModified` and the sitemap `lastmod`. Falls back to `published_at`. |
 | `author` | string | Required to publish. Must match a file in `authors/` (the file name without `.md`). |
 | `summary` | string | Required to publish. 1 to 160 characters. It becomes the meta description. |
@@ -132,11 +132,13 @@ When a file is published, a gate checks it. Reindexing runs the same checks and 
 | `KIP_E_TITLE_REQUIRED`, `KIP_E_TITLE_LENGTH` | Missing title, or over 160 characters. |
 | `KIP_E_SLUG_FORMAT`, `KIP_E_SLUG_REQUIRED`, `KIP_E_SLUG_RESERVED`, `KIP_E_SLUG_COLLISION` | A bad, missing, reserved, or duplicate slug. |
 | `KIP_E_PUBLISHED_AT_REQUIRED`, `KIP_E_PUBLISHED_AT_FORMAT`, `KIP_E_PUBLISHED_AT_PAST` | Missing date, a date that is not ISO 8601, or a scheduled file whose date has passed. |
+| `KIP_E_PUBLISHED_AT_TIMEZONE` | A date with a clock time but no offset. Add `Z` for UTC or an offset such as `-05:00`. |
 | `KIP_E_SUMMARY_REQUIRED`, `KIP_E_SUMMARY_LENGTH` | Missing summary, or over 160 characters. |
 | `KIP_E_AUTHOR_REQUIRED`, `KIP_E_AUTHOR_UNKNOWN` | No author, or no matching file in `authors/`. |
 | `KIP_E_TAG_FORMAT`, `KIP_E_TAG_DUPLICATE`, `KIP_E_TAGS_MAX` | A bad or repeated tag, or more than eight. |
 | `KIP_E_OG_IMAGE_MISSING` | `og_image` is not in the media library. |
 | `KIP_E_DOCS_SECTION_REQUIRED`, `KIP_E_DOCS_ORDER_REQUIRED` | A docs page without `docs.section`, or without a whole-number `docs.order`. |
+| `KIP_E_DOCS_SECTION_FORMAT` | `docs.section` is not one URL segment. Use lowercase `a-z`, `0-9`, and single hyphens or underscores between words: `guide`, `getting-started`. No spaces, capitals, or slashes. |
 | `KIP_E_CANONICAL_URL` | `canonical` is not an absolute `http(s)` address. |
 | `KIP_E_NOINDEX_TYPE`, `KIP_E_FIELD_TYPE` | `noindex` is not true or false, or a key has the wrong kind of value. |
 
