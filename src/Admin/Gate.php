@@ -22,6 +22,8 @@ use Kip\Session;
  */
 final class Gate
 {
+    public const INVALIDATE_HEADER = 'X-Kip-Cache-Invalidate';
+
     public function __construct(
         private readonly Auth $auth,
         private readonly Session $session,
@@ -52,6 +54,16 @@ final class Gate
             return new Response('Invalid or missing CSRF token', 403);
         }
         return null;
+    }
+
+    /**
+     * Marks a response as the result of a successful write. External caches in front of the
+     * dynamic site (a CDN, a reverse proxy) can purge on this header; ours is already purged.
+     * The value is a wildcard: any content, redirect or setting write can change any page.
+     */
+    public function changed(Response $response): Response
+    {
+        return $response->withHeader(self::INVALIDATE_HEADER, '/*');
     }
 
     /** Who is signed in, for "saved_by" and the header. */

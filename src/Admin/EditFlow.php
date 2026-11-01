@@ -102,7 +102,7 @@ final class EditFlow
             return $this->conflict($t, $candidate, $c, $intent);
         }
         $done = ['publish' => 'published', 'schedule' => 'scheduled'][$intent] ?? 'saved';
-        return Response::redirect($t->url('edit') . "?done=$done");
+        return $this->gate->changed(Response::redirect($t->url('edit') . "?done=$done"));
     }
 
     /** The file already says scheduled and the save leaves published_at as it was. */
@@ -124,7 +124,7 @@ final class EditFlow
             return new Response('Page not found', 404);
         }
         $this->saver->write($t->rel, $current->withMeta(array_merge($current->meta, ['status' => 'draft'])), $this->gate->email(), 'save', $current->hash());
-        return Response::redirect($t->url('edit') . '?done=unpublished');
+        return $this->gate->changed(Response::redirect($t->url('edit') . '?done=unpublished'));
     }
 
     public function history(EditTarget $t): Response
@@ -171,7 +171,7 @@ final class EditFlow
             return $this->historyScreen($t, 'That version is no longer valid (' . $violations[0]->message . '), so it was not restored.');
         }
         $this->saver->write($t->rel, $old, $this->gate->email(), 'restore', $current->hash());
-        return Response::redirect($t->url('edit') . '?done=restored');
+        return $this->gate->changed(Response::redirect($t->url('edit') . '?done=restored'));
     }
 
     /** @return array<string, string> */

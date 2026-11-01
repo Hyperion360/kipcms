@@ -114,7 +114,7 @@ final class ContentController
             $meta['docs'] = ['section' => $in['section'], 'order' => (int) $in['order']];
         }
         $this->saver->write("$dir/$stem.md", new Document($meta, ''), $this->gate->email(), 'save');
-        return Response::redirect(EditTarget::content($docs ? $in['section'] : 'pages', $stem)->url('edit') . '?done=created');
+        return $this->gate->changed(Response::redirect(EditTarget::content($docs ? $in['section'] : 'pages', $stem)->url('edit') . '?done=created'));
     }
 
     #[Get]

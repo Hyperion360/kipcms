@@ -94,7 +94,7 @@ final class PostsController
             $stem = $this->saver->now()->format('Y-m-d') . '-' . $slug . '-' . $n;
         }
         $this->saver->write("posts/$stem.md", new Document(['title' => $title, 'slug' => $slug, 'status' => 'draft'], ''), $this->gate->email(), 'save');
-        return Response::redirect("/admin/cms/posts/edit/$stem?done=created");
+        return $this->gate->changed(Response::redirect("/admin/cms/posts/edit/$stem?done=created"));
     }
 
     #[Get]

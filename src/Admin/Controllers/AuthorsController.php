@@ -70,7 +70,7 @@ final class AuthorsController
             return $this->form(null, $errors, $in, 422);
         }
         $this->saver->write('authors/' . $in['id'] . '.md', new Document($this->meta([], $in), ''), $this->gate->email(), 'save');
-        return Response::redirect('/admin/cms/authors?done=created');
+        return $this->gate->changed(Response::redirect('/admin/cms/authors?done=created'));
     }
 
     #[Get]
@@ -115,7 +115,7 @@ final class AuthorsController
         } catch (ConflictException) {
             return $this->form($doc, ['The file changed while you were editing. Your changes were not saved. Reload this page to see the newer version.'], $in, 409);
         }
-        return Response::redirect('/admin/cms/authors?done=saved');
+        return $this->gate->changed(Response::redirect('/admin/cms/authors?done=saved'));
     }
 
     /** Refused while any content file names this author, so no post is left pointing at nobody. */
@@ -133,7 +133,9 @@ final class AuthorsController
             $n = (int) ($this->db->one('SELECT COUNT(*) AS n FROM content_index WHERE author = ?', [$id])['n'] ?? 0);
             return $n > 0 ? "KIP_E_AUTHOR_IN_USE: $n document(s) still name this author" : null;
         });
-        return Response::redirect($refusal === null ? '/admin/cms/authors?done=deleted' : '/admin/cms/authors?refused=1');
+        return $refusal === null
+            ? $this->gate->changed(Response::redirect('/admin/cms/authors?done=deleted'))
+            : Response::redirect('/admin/cms/authors?refused=1');
     }
 
     /** @return array{id: string, name: string, bio: string, url: string} */

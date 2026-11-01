@@ -53,7 +53,7 @@ final class MediaController
         } catch (MediaException $e) {
             return $this->list([$e->getMessage()], '', 422);
         }
-        return Response::redirect('/admin/cms/media?done=uploaded');
+        return $this->gate->changed(Response::redirect('/admin/cms/media?done=uploaded'));
     }
 
     #[Get]
@@ -72,7 +72,7 @@ final class MediaController
         } catch (MediaException $e) {
             return $this->list([$e->getMessage()], '', 422);
         }
-        return Response::redirect('/admin/cms/media?done=alt');
+        return $this->gate->changed(Response::redirect('/admin/cms/media?done=alt'));
     }
 
     /** @param list<string> $errors */

@@ -51,6 +51,10 @@ Search result pages are never page-cached. They carry `X-Robots-Tag: noindex`, w
 | `KIP_GSC_CREDENTIALS`, `KIP_GSC_SITE` | The Search Console import. |
 | `KIP_ORIGIN`, `KIP_S3_ACCESS_KEY_ID`, `KIP_S3_SECRET_ACCESS_KEY` | Static export. |
 
+## Purging a CDN in Front
+
+KipCMS purges its own page cache on every write. If a CDN or reverse proxy sits in front of the live site, it needs a signal too. Each successful admin write (a save, publish, unpublish, restore, settings change, media upload, author change) answers with the header `X-Kip-Cache-Invalidate: /*`. Configure the proxy to purge on that header, or purge on every non-GET request to `/admin/cms`. The value is always the wildcard, because any write can change any page (a settings change touches every page, and a slug change touches listings and redirects). Redirects written by the indexer, the tick or `cms:redirect` happen outside a web request and carry no header, so purge after running those from a script.
+
 ## Static Export
 
     php bin/kip cms:build

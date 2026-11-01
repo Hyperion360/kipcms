@@ -73,7 +73,7 @@ final class SettingsController
         }
         // Stores the new file hash too, so the next Tick does not purge a second time.
         $this->purger->syncSettings($this->pdo, $this->settings);
-        return Response::redirect('/admin/cms/settings?done=saved');
+        return $this->gate->changed(Response::redirect('/admin/cms/settings?done=saved'));
     }
 
     /**
