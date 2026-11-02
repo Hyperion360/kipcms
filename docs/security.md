@@ -8,6 +8,16 @@ This page lists what KipCMS defends, what it leaves to you, and the limits you s
 - **Your files.** The admin writes only inside `content/`, through one save routine that takes a lock, snapshots the old text, and writes the new one. Uploads are checked for type and size before they land in the media folder.
 - **Pages.** Markdown is rendered with raw HTML escaped, and every value a template prints is escaped.
 
+## Sessions and Sign-in in a Host App
+
+The admin trusts the session it is given. Three things matter when you mount KipCMS in an app that already has its own.
+
+- **The session must persist.** `new App($config)` with no session keeps it in memory for one request, so a login is forgotten before the next page. Pass `Kip\Cms\Site\Sessions::lazy($config, $request->secure)` as the second argument. It starts the native session on first use, so cached public pages never open one. The demo does this in `demo/public/index.php`, and `tests/DemoLoginTest.php` logs in over a real PHP server to prove it.
+- **The cookie name is yours to choose.** Set `cms.session_name` in the app config (letters, digits, dash, underscore) and `Sessions::lazy` names the cookie before the session starts, so the CMS and the host do not share `PHPSESSID` by accident. If your app already builds its own `Kip\Session`, pass that to `new App` and skip `Sessions`.
+- **Who counts as an admin.** By default an admin is a row in the CMS `users` table with `is_admin = 1`, signed in at `/auth/login`. To use your own users instead, pass `admin` to `Site::mount`: a callable that takes the `Session` and returns the signed-in admin's email, or `null` for anyone else. While it is set the CMS users table is ignored, a stranger gets the same plain 404, and the admin hides its own log-out button because signing out belongs to your app. The CSRF check still runs against the same session.
+
+The admin lives at `/admin/cms` and the sign-in routes at `/auth/login`, `/auth/attempt` and `/auth/logout`. These do not move: the framework redirects to `/auth/login` by itself and the admin's forms, links and tests all assume the one prefix.
+
 ## Guest Endpoints
 
 Three public addresses take a POST from anyone: the members signup (`/members/join`), the analytics intake (`/cms/events`, which exists only when analytics is switched on), and the login form. They have no cookies or login to hijack, so the usual forged-request attack has nothing to ride.

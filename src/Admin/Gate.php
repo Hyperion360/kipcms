@@ -30,6 +30,7 @@ final class Gate
         private readonly Request $request,
         private readonly Database $db,
         private readonly MissPage $miss,
+        private readonly AdminCheck $check,
     ) {
     }
 
@@ -42,11 +43,18 @@ final class Gate
      */
     public function guard(string $verb = 'GET'): ?Response
     {
-        if ($this->session->get('user_id') === null || !$this->auth->sessionValid()) {
-            return $this->miss->respond($this->request);
-        }
-        if (!$this->isAdmin()) {
-            return Response::redirect('/auth/login');
+        if ($this->check->custom()) {
+            // The host decides who is an admin; a stranger gets the same 404 as without a login.
+            if ($this->check->email($this->session) === null) {
+                return $this->miss->respond($this->request);
+            }
+        } else {
+            if ($this->session->get('user_id') === null || !$this->auth->sessionValid()) {
+                return $this->miss->respond($this->request);
+            }
+            if (!$this->isAdmin()) {
+                return Response::redirect('/auth/login');
+            }
         }
         $method = $this->request->method === 'HEAD' ? 'GET' : $this->request->method;
         if ($method !== $verb) {
@@ -71,6 +79,9 @@ final class Gate
     /** Who is signed in, for "saved_by" and the header. */
     public function email(): string
     {
+        if ($this->check->custom()) {
+            return (string) $this->check->email($this->session);
+        }
         return (string) ($this->auth->user()['email'] ?? '');
     }
 

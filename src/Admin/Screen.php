@@ -13,7 +13,7 @@ final class Screen
 {
     private readonly View $view;
 
-    public function __construct(private readonly Session $session, private readonly Gate $gate, private readonly Urls $urls)
+    public function __construct(private readonly Session $session, private readonly Gate $gate, private readonly Urls $urls, private readonly AdminCheck $check)
     {
         $this->view = new View(__DIR__ . '/views');
     }
@@ -26,7 +26,7 @@ final class Screen
             'csrf' => $this->session->csrfToken(),
             'who' => $this->gate->email(),
             'siteHome' => $this->urls->home() ?? $this->urls->blog() ?? '/',
-            'logoutUrl' => $this->urls->logout(),
+            'logoutUrl' => $this->check->custom() ? '' : $this->urls->logout(),
         ]);
         return new Response($html, $status);
     }

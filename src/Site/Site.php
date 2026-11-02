@@ -35,7 +35,7 @@ use Kip\Cms\Validator;
 final class Site
 {
     /**
-     * @param array<string, mixed> $options prefix, routes (see Urls), views (override template directory), layout (callable(array $page): string that wraps every content page, see Templates::page), not_found (false leaves the app's own notFound handler alone)
+     * @param array<string, mixed> $options prefix, routes (see Urls), views (override template directory), admin (callable(Session): ?string that names the signed-in admin from the host's own session, see AdminCheck), layout (callable(array $page): string that wraps every content page, see Templates::page), not_found (false leaves the app's own notFound handler alone)
      */
     public static function mount(App $app, array $options = []): void
     {
@@ -43,6 +43,11 @@ final class Site
         $cms = $app->config('cms');
         $options += is_array($cms) ? $cms : [];
         $urls = new Urls($options);
+        $admin = $options['admin'] ?? null;
+        if ($admin !== null && !is_callable($admin)) {
+            throw new \InvalidArgumentException('The admin option must be a callable taking the Session and returning the admin email or null.');
+        }
+        $app->container->instance(\Kip\Cms\Admin\AdminCheck::class, new \Kip\Cms\Admin\AdminCheck($admin === null ? null : \Closure::fromCallable($admin)));
         $layout = $options['layout'] ?? null;
         if ($layout !== null && !is_callable($layout)) {
             throw new \InvalidArgumentException('The layout option must be a callable taking the page array and returning the document.');

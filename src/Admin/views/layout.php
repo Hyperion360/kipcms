@@ -96,10 +96,12 @@ tbody tr:last-child td{border-bottom:0}
     </div>
     <div class="kip-who">
       <span>Signed in as <strong><?= $this->e($who) ?></strong></span>
+<?php if ($logoutUrl !== ''): ?>
       <form method="post" action="<?= $this->e($logoutUrl) ?>">
         <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
         <button class="kip-btn kip-btn-quiet" type="submit">Log out</button>
       </form>
+<?php endif; ?>
     </div>
   </nav>
   <main class="kip-main" id="main">

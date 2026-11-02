@@ -26,6 +26,7 @@ $config['cms'] = [
 - `routes`: one entry per surface: `home`, `blog`, `tag`, `author`, `docs`, `search`, `sitemap`, `feed`, `robots`, `members`, `events`, `pages`. Each is a path relative to the prefix, or `false` to switch the surface off. A surface that is off is not routed, not listed in the sitemap, not exported, and not linked from templates.
 - `views`: a directory of your own templates. A file there replaces the package template of the same name.
 - `layout`: see below.
+- `admin`: a callable that names the signed-in admin from your own session. See "Sessions and Sign-in".
 - `not_found`: set `false` to keep your own `notFound` handler. Then call `Redirects::response($request)` yourself if you want legacy redirects.
 
 A host that owns `/` keeps its home page by switching off `home`, `pages` and `search` (the page catch-all would swallow every top-level address).
@@ -66,6 +67,18 @@ The callable gets one array and returns the whole document as a string:
 | `urls` | The `Urls` map, for building your own links to mounted surfaces. |
 
 Error pages, search, docs, the members form and the 404 page all go through the same callable. The default layout has no JavaScript, and the hook adds none.
+
+## Sessions and Sign-in
+
+Pass a persistent session or the login is forgotten on the next request:
+
+```php
+$request = Kip\Http\Request::fromGlobals();
+$app = new App($config, Kip\Cms\Site\Sessions::lazy($config, $request->secure));
+Site::mount($app);
+```
+
+Set `cms.session_name` to give the cookie its own name. To let your own users into the admin, pass `admin` to `Site::mount`, a callable that takes the `Session` and returns the admin's email or `null`. The details are in `docs/security.md`.
 
 ## Settings From the Host
 
