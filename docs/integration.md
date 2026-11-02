@@ -66,7 +66,7 @@ $config['cms'] = [
 ```
 
 - `prefix`: a path every public address starts with, such as `/help`. Empty by default. No trailing slash.
-- `routes`: one entry per surface: `home`, `blog`, `tag`, `author`, `docs`, `search`, `sitemap`, `feed`, `robots`, `members`, `events`, `pages`. Each is a path relative to the prefix, or `false` to switch the surface off. A surface that is off is not routed, not listed in the sitemap, not exported, and not linked from templates.
+- `routes`: one entry per surface: `home`, `blog`, `tag`, `author`, `docs`, `search`, `sitemap`, `feed`, `robots`, `stylesheet`, `members`, `events`, `pages`. Each is a path relative to the prefix, or `false` to switch the surface off. A surface that is off is not routed, not listed in the sitemap, not exported, and not linked from templates.
 - `views`: a directory of your own templates. A file there replaces the package template of the same name.
 - `layout`: see below.
 - `admin`: a callable that names the signed-in admin from your own session. See "Sessions and Sign-in".
@@ -107,6 +107,7 @@ The callable gets one array and returns the whole document as a string:
 | `site` | The site name. |
 | `lang` | The language tag, for `<html lang>`. |
 | `path` | The request path. |
+| `stylesheet` | The versioned path of the default theme stylesheet (`/assets/kipcms.css?v=...`), or an empty string when `routes.stylesheet` is off. Link it from your head to reuse the Kip theme; see `docs/design.md`. |
 | `beacon` | The analytics script tag, or an empty string when analytics is off. Print it before `</body>`. |
 | `urls` | The `Urls` map, for building your own links to mounted surfaces. |
 
