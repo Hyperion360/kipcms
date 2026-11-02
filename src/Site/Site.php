@@ -27,6 +27,7 @@ use Kip\Cms\Site\Controllers\MissController;
 use Kip\Cms\Site\Controllers\PageController;
 use Kip\Cms\Site\Controllers\SearchController;
 use Kip\Cms\Site\Controllers\SeoController;
+use Kip\Cms\Site\Controllers\StylesheetController;
 use Kip\Cms\Validator;
 
 /**
@@ -111,6 +112,9 @@ final class Site
         AdminRoutes::register($app);
         // Unknown admin addresses answer every routed verb like a real one does to a stranger (see Admin\Gate).
         $app->route('/admin', MissController::class, 'bare');
+        if ($urls->stylesheet() !== null) {
+            $app->route($urls->stylesheet(), StylesheetController::class, 'css');
+        }
         if ($urls->events() !== null) {
             $app->route($urls->events(), EventsController::class, 'record');
         }

@@ -13,7 +13,7 @@ namespace Kip\Cms\Site;
  *   prefix  a path the whole site lives under, e.g. "/help". Default "" (the site owns "/").
  *   routes  per-surface overrides, relative to the prefix. A string moves it, false leaves it out.
  *           Keys: home, blog, tag, author, docs, search, sitemap, feed, robots, members, events,
- *           pages (the /<slug> catch-all for pages), auth (the /auth login, attempt and logout routes).
+ *           stylesheet (the package stylesheet), pages (the /<slug> catch-all for pages), auth (the /auth login, attempt and logout routes).
  *           Setting blog to "" puts the post list at the root and posts at /<slug>; that needs pages off.
  *
  * A path that is null here is not mounted, so nothing may link to it.
@@ -23,7 +23,7 @@ final class Urls
     private const DEFAULTS = [
         'home' => '', 'blog' => '/blog', 'tag' => '/tag', 'author' => '/author', 'docs' => '/docs',
         'search' => '/search', 'sitemap' => '/sitemap.xml', 'feed' => '/rss.xml', 'robots' => '/robots.txt',
-        'members' => '/members/join', 'events' => '/cms/events', 'pages' => '', 'auth' => '',
+        'members' => '/members/join', 'events' => '/cms/events', 'stylesheet' => '/assets/kipcms.css', 'pages' => '', 'auth' => '',
     ];
 
     /** @var array<string, string|null> absolute path per key; '' is the root */
@@ -179,6 +179,12 @@ final class Urls
     public function events(): ?string
     {
         return $this->path('events');
+    }
+
+    /** Where the package stylesheet is served, or null when it is switched off. */
+    public function stylesheet(): ?string
+    {
+        return $this->path('stylesheet');
     }
 
     /** The login, attempt and logout routes. They sit at /auth because the framework redirects there; the prefix does not move them. */

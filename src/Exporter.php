@@ -182,7 +182,7 @@ final class Exporter
                 $listing((string) $u->author((string) $r['id']), (int) $r['n']);
             }
         }
-        foreach ([$u->sitemap(), $u->feed(), $u->robots()] as $fixed) {
+        foreach ([$u->sitemap(), $u->feed(), $u->robots(), $u->stylesheet()] as $fixed) {
             if ($fixed !== null) {
                 $pages[] = new Page($fixed, self::FORMAT_FILE);
             }
