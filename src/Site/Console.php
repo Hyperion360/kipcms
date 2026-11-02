@@ -169,7 +169,7 @@ final class Console
     {
         // Counts what sitemap.xml lists right now, then clears the cached pages so the next request rebuilds it.
         $db = new \Kip\Database((string) $config['db']['dsn']);
-        $settings = new \Kip\Cms\Settings((string) $config['content_dir']);
+        $settings = \Kip\Cms\Settings::fromConfig($config);
         $xml = \Kip\Cms\Sitemap::xml((new \Kip\Cms\Query($db))->sitemapRows(), $settings->baseUrl() ?: 'http://localhost', $settings->timezone(), \Kip\Cms\Site\Urls::fromConfig($config));
         \Kip\Cms\CachePurger::fromConfig($config)->purgeContent();
         fwrite(STDOUT, sprintf("Sitemap lists %d URLs, cached pages cleared.\n", substr_count($xml, '<loc>')));

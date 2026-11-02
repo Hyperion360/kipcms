@@ -64,7 +64,7 @@ final class Tick
         ContentDb::migrate($pdo);
         $content = (string) $config['content_dir'];
         $urls = Urls::fromConfig($config);
-        return new self($pdo, new Indexer($pdo, $content, $clock, null, $urls), $content, CachePurger::fromConfig($config), new Settings($content), $clock, $urls);
+        return new self($pdo, new Indexer($pdo, $content, $clock, null, $urls), $content, CachePurger::fromConfig($config), Settings::fromConfig($config), $clock, $urls);
     }
 
     /** Runs at most once per wall-clock minute. A cheap read when nothing is due. */

@@ -52,7 +52,7 @@ final class Site
         ContentDb::migrate($pdo);
 
         $content = (string) $config['content_dir'];
-        $settings = new Settings($content);
+        $settings = Settings::fromConfig($config);
         $app->container->instance(Settings::class, $settings);
         $app->container->instance(Templates::class, new Templates((string) ($options['views'] ?? '')));
         // Admin writes go through a raw PDO, so the framework's write tap never fires: the Saver purges explicitly.
@@ -161,7 +161,7 @@ final class Site
     /** @return array<string, mixed> */
     private static function config(App $app): array
     {
-        $keys = ['data_dir', 'db', 'content_dir', 'media_dir', 'media_mover', 'media_max_bytes', 'caps', 'members_cross_site', 'cache_db'];
+        $keys = ['data_dir', 'db', 'content_dir', 'media_dir', 'media_mover', 'media_max_bytes', 'caps', 'members_cross_site', 'cache_db', 'cms'];
         $config = [];
         foreach ($keys as $k) {
             $v = $app->config($k);

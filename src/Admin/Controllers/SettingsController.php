@@ -94,6 +94,7 @@ final class SettingsController
             'in' => $in,
             'notice' => $notice,
             'zones' => \DateTimeZone::listIdentifiers(),
+            'hostSet' => $this->settings->overridden(),
         ], $status);
     }
 }

@@ -10,8 +10,33 @@ namespace Kip\Cms;
  */
 final class Settings
 {
-    public function __construct(private readonly string $contentDir)
+    /** The keys a host app can set under config['cms'] ahead of settings.json. */
+    public const HOST_KEYS = ['base_url', 'name', 'language', 'timezone'];
+
+    /** @param array<string, string> $overrides host app values that win over settings.json, keyed by HOST_KEYS */
+    public function __construct(private readonly string $contentDir, private readonly array $overrides = [])
     {
+    }
+
+    /**
+     * Settings for an app config: base_url, name, language and timezone from config['cms'] win,
+     * settings.json fills in whatever the host leaves out. Every entry point (web, CLI, tick,
+     * backups) builds Settings here, so they all read the same precedence.
+     *
+     * @param array<string, mixed> $config
+     */
+    public static function fromConfig(array $config): self
+    {
+        $cms = is_array($config['cms'] ?? null) ? $config['cms'] : [];
+        $overrides = [];
+        foreach (self::HOST_KEYS as $key) {
+            $v = $cms[$key] ?? null;
+            if (is_string($v) && $v !== '') {
+                $overrides[$key] = $v;
+            }
+        }
+        $dir = is_string($config['content_dir'] ?? null) ? $config['content_dir'] : '';
+        return new self($dir, $overrides);
     }
 
     public function path(): string
@@ -95,6 +120,19 @@ final class Settings
         return $this->text('timezone', 'UTC');
     }
 
+    /** @return list<string> the HOST_KEYS the host app config is overriding, so the admin can say so */
+    public function overridden(): array
+    {
+        return array_keys($this->overrides);
+    }
+
+    /** The page language for the html lang attribute: a BCP 47 tag, "en" by default. */
+    public function language(): string
+    {
+        $v = $this->text('language', 'en');
+        return preg_match('/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/D', $v) === 1 ? $v : 'en';
+    }
+
     /**
      * Replaces settings.json atomically (temp file, then rename), so a reader never sees half a
      * file. Callers pass the whole map, unknown keys included. For a change that depends on the
@@ -174,15 +212,22 @@ final class Settings
         }
     }
 
-    /** Hash of the file bytes, '' when the file is absent. */
+    /** Hash of the file bytes plus the host overrides, '' when neither exists; a change to either purges the page cache. */
     public function hash(): string
     {
         $raw = @file_get_contents($this->path());
-        return $raw === false ? '' : hash('sha256', $raw);
+        if ($raw === false && $this->overrides === []) {
+            return '';
+        }
+        $extra = $this->overrides === [] ? '' : json_encode($this->overrides, JSON_THROW_ON_ERROR);
+        return hash('sha256', ($raw === false ? '' : $raw) . $extra);
     }
 
     private function text(string $key, string $default): string
     {
+        if (isset($this->overrides[$key])) {
+            return $this->overrides[$key];
+        }
         $v = $this->all()[$key] ?? null;
         return is_string($v) && $v !== '' ? $v : $default;
     }

@@ -1,5 +1,6 @@
 <?php /** @var \Kip\View $this */ $this->layout('layout'); ?>
 <header class="kip-pagehead"><div><h1>Settings</h1><p class="kip-lede">Site identity. Saving clears the whole page cache, because every page uses these values.</p></div></header>
+<?php if ($hostSet !== []): ?><p class="kip-notice">The host app sets <?= $this->e(implode(', ', $hostSet)) ?> in its config, which wins over what you save here.</p><?php endif; ?>
 <?php if ($notice !== ''): ?><p class="kip-notice" role="status"><?= $this->e($notice) ?></p><?php endif; ?>
 <?php if ($errors !== []): ?>
   <div class="kip-alert" role="alert"><strong>Nothing was saved.</strong><ul><?php foreach ($errors as $e): ?><li><?= $this->e($e) ?></li><?php endforeach; ?></ul></div>

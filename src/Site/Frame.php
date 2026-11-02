@@ -27,6 +27,7 @@ final class Frame
         return $extra + [
             'title' => $title === '' ? $site : $title . ' | ' . $site,
             'site' => $site,
+            'lang' => $this->settings->language(),
             'head' => $seo === null ? $this->head->notFound() : $this->head->block($seo),
             'nav' => $this->urls->nav(),
             'urls' => $this->urls,

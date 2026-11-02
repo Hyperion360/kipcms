@@ -27,7 +27,7 @@ final class Maintenance
         ContentDb::migrate($pdo);
         $content = (string) $config['content_dir'];
         $urls = Urls::fromConfig($config);
-        return new self($pdo, new Indexer($pdo, $content, null, null, $urls), CachePurger::fromConfig($config), new Settings($content), $urls);
+        return new self($pdo, new Indexer($pdo, $content, null, null, $urls), CachePurger::fromConfig($config), Settings::fromConfig($config), $urls);
     }
 
     /**

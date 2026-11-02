@@ -2,7 +2,7 @@
 /** @var \Kip\View $this */
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="<?= $this->e($lang ?? 'en') ?>">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

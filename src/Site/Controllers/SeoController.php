@@ -50,6 +50,6 @@ final class SeoController
 
     private function unconfigured(): Response
     {
-        return new Response("Set base_url in content/settings.json to enable this file.\n", 404, ['Content-Type' => 'text/plain; charset=utf-8']);
+        return new Response("Set base_url (in the app config under cms, or in content/settings.json) to enable this file.\n", 404, ['Content-Type' => 'text/plain; charset=utf-8']);
     }
 }

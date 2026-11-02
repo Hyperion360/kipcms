@@ -46,7 +46,7 @@ final class Gsc
     {
         $g = is_array($config['gsc'] ?? null) ? $config['gsc'] : [];
         $source = new GscApiSource(new StreamGscTransport(), (string) ($g['credentials_file'] ?? ''), (string) ($g['site_url'] ?? ''));
-        $settings = is_string($config['content_dir'] ?? null) ? (new Settings($config['content_dir']))->baseUrl() : '';
+        $settings = is_string($config['content_dir'] ?? null) ? Settings::fromConfig($config)->baseUrl() : '';
         return new self($db, $source, $settings, null, Urls::fromConfig($config));
     }
 

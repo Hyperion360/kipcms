@@ -98,9 +98,20 @@ All keys are optional except that a name is needed for the byline to appear. `sa
 | `org_type` | `Organization` or `Person`. The publisher in JSON-LD. |
 | `org_name` | Publisher name. |
 | `timezone` | A timezone name. Defaults to UTC. Sitemap and feed dates use it. |
+| `language` | A language tag such as `en` or `fr-CA`. Goes on the `lang` attribute of every public page. Defaults to `en`. |
 | `logo` | An absolute http(s) image URL. It becomes the `logo` of the site's Organization in the JSON-LD (or `image` when the publisher type is Person). |
 | `same_as` | A list of profile links, up to 20. They become `sameAs` on the publisher in the JSON-LD. Entries that are not absolute http(s) URLs are ignored. |
 | `analytics` | `true` turns on the one opt-in script. Absent or false means no script at all. |
+
+### Host app values win
+
+An app that mounts KipCMS can set `base_url`, `name`, `language` and `timezone` in its own config under the `cms` key. The order is:
+
+1. The app config (`$config['cms']['base_url']` and friends), when the value is a non-empty string.
+2. `content/settings.json`.
+3. The built-in default.
+
+The web app, `bin/kip`, the tick and the sitemap command all build their settings from the same config, so they agree. A host value is part of the page-cache fingerprint: change it and the next tick or `cms:deploy` clears the cache. The admin settings page tells you which keys the host is overriding, since saving them there has no effect until the host stops setting them.
 
 ## Body Markdown
 
