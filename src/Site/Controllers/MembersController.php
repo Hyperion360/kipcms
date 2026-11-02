@@ -1,15 +1,15 @@
 <?php
 declare(strict_types=1);
 
-namespace App\Controllers;
+namespace Kip\Cms\Site\Controllers;
 
-use App\Frame;
+use Kip\Cms\Site\Frame;
 use Kip\Cms\Members;
 use Kip\Http\Request;
 use Kip\Http\Response;
 use Kip\Routing\CrossSite;
 use Kip\Routing\Post;
-use Kip\View;
+use Kip\Cms\Site\Templates;
 
 /**
  * The public email-capture form. A guest action: the framework's same-origin check rejects
@@ -20,7 +20,7 @@ final class MembersController
 {
     public function __construct(
         private readonly Members $members,
-        private readonly View $view,
+        private readonly Templates $view,
         private readonly Frame $frame,
         private readonly Request $request,
     ) {

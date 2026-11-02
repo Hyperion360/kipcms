@@ -33,8 +33,7 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Kip\\Cms\\Tests\\": "tests/",
-            "App\\": "demo/app/src/"
+            "Kip\\Cms\\Tests\\": "tests/"
         }
     },
     "scripts": {

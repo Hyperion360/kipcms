@@ -27,8 +27,6 @@ return [
     // service account; the command then fails loudly and says what is missing.
     'gsc' => ['credentials_file' => getenv('KIP_GSC_CREDENTIALS') ?: '', 'site_url' => getenv('KIP_GSC_SITE') ?: ''],
     'app_dir' => __DIR__ . '/app',
-    'views' => __DIR__ . '/app/views',
-    'controller_namespace' => 'App\\Controllers\\',
     'trusted_proxy' => (bool) getenv('KIP_TRUSTED_PROXY'),
     'session_cookie_samesite' => 'Lax',
 ];

@@ -1,20 +1,20 @@
 <?php
 declare(strict_types=1);
 
-namespace App\Controllers;
+namespace Kip\Cms\Site\Controllers;
 
-use App\Frame;
-use App\Head;
+use Kip\Cms\Site\Frame;
+use Kip\Cms\Site\Head;
 use Kip\Cms\Query;
 use Kip\Http\Request;
 use Kip\Http\Response;
-use Kip\View;
+use Kip\Cms\Site\Templates;
 
 final class SearchController
 {
     public function __construct(
         private readonly Query $query,
-        private readonly View $view,
+        private readonly Templates $view,
         private readonly Frame $frame,
         private readonly Head $head,
         private readonly Request $request,

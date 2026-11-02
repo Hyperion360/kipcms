@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-namespace App\Controllers;
+namespace Kip\Cms\Site\Controllers;
 
-use App\NotFound;
+use Kip\Cms\Site\NotFound;
 use Kip\Http\Response;
 use Kip\Routing\Delete;
 use Kip\Routing\Get;

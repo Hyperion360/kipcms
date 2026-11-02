@@ -1,21 +1,21 @@
 <?php
 declare(strict_types=1);
 
-namespace App\Controllers;
+namespace Kip\Cms\Site\Controllers;
 
 use Kip\Auth;
 use Kip\Http\Request;
 use Kip\Http\Response;
 use Kip\Routing\Auth as Authenticated;
 use Kip\Routing\Post;
-use Kip\View;
+use Kip\Cms\Site\Templates;
 
 /** Sign in and out for the admin. Guests post with no session token; the framework's same-origin check covers them. */
 final class AuthController
 {
     public function __construct(
         private readonly Auth $auth,
-        private readonly View $view,
+        private readonly Templates $view,
         private readonly Request $request,
     ) {
     }

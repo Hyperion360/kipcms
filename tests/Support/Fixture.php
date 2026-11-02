@@ -50,8 +50,6 @@ final class Fixture
             // move_uploaded_file() refuses files PHP did not receive over HTTP, so tests rename instead.
             'media_mover' => static fn(string $tmp, string $dest): bool => rename($tmp, $dest),
             'app_dir' => dirname(__DIR__, 2) . '/demo/app',
-            'views' => dirname(__DIR__, 2) . '/demo/app/views',
-            'controller_namespace' => 'App\\Controllers\\',
         ];
         if ($cache) {
             $config['cache_db'] = ['dsn' => 'sqlite:' . $this->data . '/cache.sqlite', 'ttl_seconds' => 86400, 'max_pages' => 500];

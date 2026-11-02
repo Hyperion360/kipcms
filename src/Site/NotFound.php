@@ -1,12 +1,11 @@
 <?php
 declare(strict_types=1);
 
-namespace App;
+namespace Kip\Cms\Site;
 
 use Kip\Cms\Redirects;
 use Kip\Http\Request;
 use Kip\Http\Response;
-use Kip\View;
 
 /**
  * The one place a missing page ends. A path with a stored redirect answers 301 (or the stored
@@ -16,7 +15,7 @@ use Kip\View;
 final class NotFound
 {
     public function __construct(
-        private readonly View $view,
+        private readonly Templates $view,
         private readonly Frame $frame,
         private readonly Request $request,
         private readonly Redirects $redirects,

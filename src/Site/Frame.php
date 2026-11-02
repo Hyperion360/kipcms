@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace App;
+namespace Kip\Cms\Site;
 
 use Kip\Cms\Analytics;
 use Kip\Cms\Pagination;
