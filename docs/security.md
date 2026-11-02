@@ -16,6 +16,8 @@ The admin trusts the session it is given. Three things matter when you mount Kip
 - **The cookie name is yours to choose.** Set `cms.session_name` in the app config (letters, digits, dash, underscore) and `Sessions::lazy` names the cookie before the session starts, so the CMS and the host do not share `PHPSESSID` by accident. If your app already builds its own `Kip\Session`, pass that to `new App` and skip `Sessions`.
 - **Who counts as an admin.** By default an admin is a row in the CMS `users` table with `is_admin = 1`, signed in at `/auth/login`. To use your own users instead, pass `admin` to `Site::mount`: a callable that takes the `Session` and returns the signed-in admin's email, or `null` for anyone else. While it is set the CMS users table is ignored, a stranger gets the same plain 404, and the admin hides its own log-out button because signing out belongs to your app. The CSRF check still runs against the same session.
 
+`/auth/login` is open to anyone while the admin is on: it is how you sign in, and the framework throttles attempts per email and address, and an unknown email costs the same work as a wrong password. If the sign-in page should not exist on a site (a host that signs people in elsewhere), pass the `admin` option and block `/auth/*` at your web server.
+
 The admin lives at `/admin/cms` and the sign-in routes at `/auth/login`, `/auth/attempt` and `/auth/logout`. These do not move: the framework redirects to `/auth/login` by itself and the admin's forms, links and tests all assume the one prefix.
 
 ## Guest Endpoints

@@ -253,17 +253,25 @@ final class Console
      */
     private function cmdUserCreate(array $argv, array $config, \Closure $boot, string $script): int
     {
-        // php bin/kip user:create <email> <password> [--admin]
-        [$email, $password] = [$argv[2] ?? '', $argv[3] ?? ''];
-        if ($email === '' || strlen($password) < 8) {
-            fwrite($this->err, "Usage: php bin/kip user:create <email> <password at least 8 characters> [--admin]\n");
+        // php bin/kip user:create <email> [password] [--admin]
+        // Without the password argument it is read from the first line of stdin, which keeps it out of
+        // the shell history and the process list.
+        $args = array_values(array_filter(array_slice($argv, 2), static fn(string $a): bool => !str_starts_with($a, '--')));
+        $email = $args[0] ?? '';
+        $password = $args[1] ?? null;
+        if ($password === null && $email !== '') {
+            $line = fgets($this->in);
+            $password = $line === false ? '' : rtrim($line, "\r\n");
+        }
+        if ($email === '' || strlen((string) $password) < 8) {
+            fwrite($this->err, "Usage: php bin/kip user:create <email> [password] [--admin]\nThe password needs at least 8 characters. Leave it off the command line to pipe it in: printf '%s\\n' \"\$PASSWORD\" | php bin/kip user:create <email> --admin\n");
             return 2;
         }
         $pdo = \Kip\Cms\ContentDb::open(substr((string) $config['db']['dsn'], strlen('sqlite:')));
         \Kip\Cms\ContentDb::migrate($pdo);
         try {
             $pdo->prepare('INSERT INTO users (email, password_hash, is_admin) VALUES (?, ?, ?)')
-                ->execute([$email, password_hash($password, PASSWORD_DEFAULT), in_array('--admin', $argv, true) ? 1 : 0]);
+                ->execute([$email, password_hash((string) $password, PASSWORD_DEFAULT), in_array('--admin', $argv, true) ? 1 : 0]);
         } catch (\PDOException) {
             fwrite($this->err, "A user with that email already exists.\n");
             return 1;

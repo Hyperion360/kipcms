@@ -6,7 +6,7 @@ The admin is a plain server-rendered writing room at `/admin/cms`. It has no Jav
 
 Create the first account on the command line, then sign in at `/auth/login`:
 
-    php bin/kip user:create you@example.com a-long-password --admin
+    printf '%s\n' a-long-password | php bin/kip user:create you@example.com --admin
 
 The password needs at least eight characters. Only accounts created with `--admin` can open the admin. Anyone else who visits `/admin/cms` is sent to the login page, and a visitor with no login at all gets a plain 404, so the admin does not advertise itself. Every form carries a token that is checked on save.
 

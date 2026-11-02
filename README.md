@@ -22,7 +22,7 @@ KipCMS is built on the Kip framework, needs PHP 8.3 or newer, and has no runtime
     cd kipcms/demo
     composer install
     php bin/kip cms:reindex
-    php bin/kip user:create you@example.com a-long-password --admin
+    printf '%s\n' a-long-password | php bin/kip user:create you@example.com --admin
     php -S 127.0.0.1:8080 -t public
 
 Open `http://127.0.0.1:8080/`. The admin is at `/admin/cms`. The demo ships ten files in `demo/content/` that all pass the publish gate.

@@ -21,7 +21,7 @@ KipCMS runs two ways from the same files: as a PHP site that renders on demand, 
 
    On nginx, use `try_files $uri /index.php$is_args$args;`.
 4. Set `base_url` in `content/settings.json` to the live address, or in your app config under `cms` (the app config wins).
-5. Run `php bin/kip cms:reindex` once, then create an admin with `php bin/kip user:create`.
+5. Run `php bin/kip cms:reindex` once, then create an admin with `printf '%s\n' "$PASSWORD" | php bin/kip user:create you@example.com --admin`. Pipe the password in rather than typing it as an argument, which would leave it in the shell history and the process list.
 
 Pages are cached in a separate SQLite file and served as ETag-aware responses. Publishing or editing a page clears only the cached pages it affects.
 

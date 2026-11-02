@@ -132,6 +132,13 @@ Set `cms.session_name` to give the cookie its own name. To let your own users in
 
 While the repositories are private, `composer require` asks GitHub for a zip of each package, and for a private repository that request answers 404 unless Composer has a token. Create a fine-grained token with read access to the two repositories and run `composer config --global github-oauth.github.com <token>`. A 404 on a zipball URL is this problem, not a missing package. A host that cannot hold a token can clone both repositories beside the app and use `path` repositories instead.
 
+## Known Limits in a Host App
+
+- **A kipsaas-based app cannot install KipCMS yet.** kipsaas pins `kip/framework` to `^0.5.0`, and KipCMS needs the unreleased route table, so Composer finds no version that satisfies both. This resolves when the framework releases the route table, KipCMS moves to `^0.7`, and kipsaas raises its own constraint.
+- **A template, config or route change needs `cms:deploy`.** The page cache is cleared by content writes, not by code changes. Run `vendor/bin/kipcms cms:deploy` (or `php bin/kip cms:deploy`) as the last step of a release.
+- **Addresses follow titles.** A new post's slug is made from its title until it is edited by hand, so renaming a title before the first save changes the address. After publishing, a slug change writes a redirect from the old address.
+- **The session cookie is shared.** KipCMS uses the one session your app starts. Set `cms.session_name` only if your app does not already name its cookie.
+
 ## Why Some Things Are Fixed
 
 The admin lives at `/admin/cms` and the sign-in routes at `/auth/*` for the reasons given under Mount Options. The sign-in page and the admin pages are always `lang="en"`, and the sign-in page is not themed by your layout hook, because both are tools for the site owner, not pages for visitors.
