@@ -115,7 +115,23 @@ The web app, `bin/kip`, the tick and the sitemap command all build their setting
 
 ## Body Markdown
 
-The body is a CommonMark subset: paragraphs, headings, lists, links, emphasis, blockquotes, code, fenced code, images, rules, and line breaks. Anything else is not rendered as markup. Raw HTML is shown as text, never run. Links may use `http`, `https`, `mailto`, or a site path. Images must be a media path from the library or a small embedded `data:` image.
+The body is a CommonMark subset: paragraphs, headings, lists, links, emphasis, blockquotes, code, fenced code, images, rules, line breaks, and pipe tables. Anything else is not rendered as markup. Raw HTML is shown as text, never run. Links may use `http`, `https`, `mailto`, or a site path. Images must be a media path from the library or a small embedded `data:` image.
+
+### Tables
+
+A table is a header row, a delimiter row, and any number of body rows. The delimiter row sets each column's alignment with colons:
+
+    | Plan | Seats | Price |
+    | :--- | :---: | ----: |
+    | Free | 1 | $0 |
+    | Team | 10 | $20 |
+
+- Leading and trailing pipes are optional. The header and the delimiter row must have the same number of columns, or the lines stay a paragraph.
+- A short body row is padded with empty cells, and extra cells are dropped.
+- Cells take inline Markdown (emphasis, links, code, images). A literal pipe in a cell is written `\|`, even inside backticks.
+- Alignment becomes a class on each cell (`align-left`, `align-center`, `align-right`), never an inline style, and the table sits in a `table-wrap` box that scrolls sideways on narrow screens. Style them in your own sheet or use the default theme (see `docs/design.md`).
+- The table ends at a blank line or the next block. Cells are always escaped, so raw HTML in a cell is shown as text.
+- Search indexes the cell text.
 
 ## Reserved Slugs
 

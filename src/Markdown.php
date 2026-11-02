@@ -6,7 +6,9 @@ namespace Kip\Cms;
 /**
  * CommonMark-subset renderer and sanitizer: the single path from body bytes to
  * HTML. Raw HTML is never passed through; it is encoded as text. Output uses
- * only: p, h1-h6, ul, ol, li, a, strong, em, blockquote, code, pre, img, hr, br.
+ * only: p, h1-h6, ul, ol, li, a, strong, em, blockquote, code, pre, img, hr, br,
+ * and for pipe tables div, table, thead, tbody, tr, th, td. Table alignment is a class
+ * name (align-left, align-center, align-right), never an inline style.
  * Links allow http, https, mailto and relative targets. Images are limited to
  * site media paths and data:image png/jpeg/gif/webp. Anything else degrades to
  * its text.
@@ -49,7 +51,8 @@ final class Markdown
     public function plainText(string $markdown): string
     {
         $html = $this->render($markdown);
-        $html = preg_replace('#</(?:p|h[1-6]|li|blockquote|pre|ul|ol)>|<br>|<hr>#', "\n", $html) ?? $html;
+        $html = preg_replace('#</(?:p|h[1-6]|li|blockquote|pre|ul|ol|tr)>|<br>|<hr>#', "\n", $html) ?? $html;
+        $html = preg_replace('#</t[dh]>#', ' ', $html) ?? $html;
         $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $text = preg_replace('/[ \t]+/', ' ', $text) ?? $text;
         $text = preg_replace('/ ?\n ?/', "\n", $text) ?? $text;
@@ -133,6 +136,11 @@ final class Markdown
                 $parts[] = ['b', '<pre><code>' . self::esc(implode("\n", $code)) . "\n</code></pre>"];
                 continue;
             }
+            $table = $this->tableHead($lines, $i);
+            if ($table !== null) {
+                $parts[] = ['b', $this->table($lines, $i, $table)];
+                continue;
+            }
             $para = [ltrim($line)];
             $i++;
             $heading = 0;
@@ -146,7 +154,7 @@ final class Markdown
                     $i++;
                     break;
                 }
-                if ($this->interrupts($lines[$i])) {
+                if ($this->interrupts($lines[$i]) || $this->tableHead($lines, $i) !== null) {
                     break;
                 }
                 $para[] = ltrim($lines[$i]);
@@ -158,6 +166,106 @@ final class Markdown
                 : ['p', $this->inline($text)];
         }
         return $parts;
+    }
+
+    private const TABLE_MAX_COLUMNS = 64;
+
+    /**
+     * Splits one table row into trimmed cell sources. A backslash-escaped pipe stays inside its cell;
+     * other escapes are left for the inline pass. One linear scan, no backtracking.
+     *
+     * @return list<string>
+     */
+    private static function tableCells(string $line): array
+    {
+        $line = trim($line);
+        $len = strlen($line);
+        $cells = [];
+        $cur = '';
+        $endedWithPipe = false;
+        for ($k = 0; $k < $len; $k++) {
+            $c = $line[$k];
+            $endedWithPipe = false;
+            if ($c === '\\' && $k + 1 < $len) {
+                $cur .= $line[$k + 1] === '|' ? '|' : $c . $line[$k + 1];
+                $k++;
+            } elseif ($c === '|') {
+                $cells[] = trim($cur);
+                $cur = '';
+                $endedWithPipe = true;
+            } else {
+                $cur .= $c;
+            }
+        }
+        if (!$endedWithPipe) {
+            $cells[] = trim($cur);
+        }
+        if ($line !== '' && $line[0] === '|') {
+            array_shift($cells);
+        }
+        return $cells;
+    }
+
+    /**
+     * If line $i is a table header and line $i+1 is a matching delimiter row, the column alignments
+     * ('' for none, else left, center or right).
+     *
+     * @param list<string> $lines
+     * @return list<string>|null
+     */
+    private function tableHead(array $lines, int $i): ?array
+    {
+        if (!isset($lines[$i + 1]) || !str_contains($lines[$i], '|') || !str_contains($lines[$i + 1], '|')) {
+            return null;
+        }
+        if (preg_match('/^ {0,3}\S/', $lines[$i]) !== 1 || preg_match('/^ {0,3}\S/', $lines[$i + 1]) !== 1) {
+            return null;
+        }
+        $delim = self::tableCells($lines[$i + 1]);
+        $count = count($delim);
+        if ($count === 0 || $count > self::TABLE_MAX_COLUMNS || count(self::tableCells($lines[$i])) !== $count) {
+            return null;
+        }
+        $aligns = [];
+        foreach ($delim as $cell) {
+            if (preg_match('/^(:)?-+(:)?$/D', $cell, $m) !== 1) {
+                return null;
+            }
+            $left = ($m[1] ?? '') !== '';
+            $right = ($m[2] ?? '') !== '';
+            $aligns[] = $left && $right ? 'center' : ($left ? 'left' : ($right ? 'right' : ''));
+        }
+        return $aligns;
+    }
+
+    /**
+     * @param list<string> $lines
+     * @param list<string> $aligns
+     */
+    private function table(array $lines, int &$i, array $aligns): string
+    {
+        $n = count($lines);
+        $count = count($aligns);
+        $row = function (array $cells, string $tag) use ($aligns, $count): string {
+            $html = '<tr>';
+            for ($c = 0; $c < $count; $c++) {
+                $cls = $aligns[$c] === '' ? '' : ' class="align-' . $aligns[$c] . '"';
+                $html .= "<$tag$cls>" . $this->inline($cells[$c] ?? '') . "</$tag>";
+            }
+            return $html . "</tr>\n";
+        };
+        $html = "<div class=\"table-wrap\" role=\"region\" aria-label=\"Table\" tabindex=\"0\">\n<table>\n<thead>\n"
+            . $row(self::tableCells($lines[$i]), 'th') . "</thead>\n";
+        $i += 2;
+        $body = '';
+        while ($i < $n && trim($lines[$i]) !== '' && !$this->interrupts($lines[$i])) {
+            $body .= $row(self::tableCells($lines[$i]), 'td');
+            $i++;
+        }
+        if ($body !== '') {
+            $html .= "<tbody>\n" . $body . "</tbody>\n";
+        }
+        return $html . "</table>\n</div>";
     }
 
     /**

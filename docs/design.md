@@ -48,6 +48,8 @@ Content: `.column`, `.page-head`, `.summary`, `.meta`, `.post-item`, `.entry-bod
 
 Pages and forms: `.pager`, `.search-form`, `.results`, `.join`, `.join-form`, `.notice`, `.notice-error`.
 
+Tables in a page body: `.table-wrap` (the scrolling box around each table), and `.align-left`, `.align-center`, `.align-right` on header and body cells. Alignment is always a class, never an inline style.
+
 Docs: `.docs-layout`, `.docs-nav`, `.docs-content`, `.toc`, `.toc-sub`.
 
 ## Hooks

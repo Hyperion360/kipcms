@@ -113,6 +113,15 @@ html[data-theme="night"]{
 .entry-body ul, .entry-body ol { margin: 0 0 1em; padding-inline-start: 1.5em; }
 .entry-body li { margin-block-end: .25em; }
 .entry-body blockquote { margin: 0 0 1em; padding-inline-start: 1em; border-inline-start: 2px solid var(--line-strong); color: var(--ink-2); }
+.entry-body .table-wrap { margin: 0 0 1.25em; overflow-x: auto; }
+.entry-body .table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.entry-body table { width: 100%; border-collapse: collapse; font: 16px/1.5 var(--sans); }
+.entry-body th, .entry-body td { padding: 8px 12px; border: 1px solid var(--line-strong); text-align: start; vertical-align: top; }
+.entry-body th { background: var(--hover); color: var(--ink); font-weight: 600; }
+.entry-body td { background: var(--surface); }
+.entry-body .align-left { text-align: left; }
+.entry-body .align-center { text-align: center; }
+.entry-body .align-right { text-align: right; }
 .entry-body hr { border: 0; border-block-start: 1px solid var(--line); margin-block: 2em; }
 .entry-body img { max-width: 100%; height: auto; border: 1px solid var(--line); }
 .entry-body :where(h1, h2, h3, h4)[id] { scroll-margin-block-start: 16px; }
