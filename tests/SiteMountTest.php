@@ -39,10 +39,13 @@ final class SiteMountTest extends TestCase
     {
         $config = $this->fx->config(false);
         $boot = static fn(array $c): App => new App($c);
-        ob_start();
-        $code = Console::run(['kip', 'cms:reindex'], $config, $boot, __FILE__);
-        ob_end_clean();
-        $this->assertSame(0, $code);
-        $this->assertSame(2, @Console::run(['kip', 'nope'], $config, $boot, __FILE__));
+        $out = fopen('php://memory', 'w+');
+        $err = fopen('php://memory', 'w+');
+        $this->assertSame(0, Console::run(['kip', 'cms:reindex'], $config, $boot, __FILE__, $out, $err));
+        rewind($out);
+        $this->assertStringContainsString('Indexed', (string) stream_get_contents($out));
+        $this->assertSame(2, Console::run(['kip', 'nope'], $config, $boot, __FILE__, $out, $err));
+        rewind($err);
+        $this->assertStringContainsString('Usage:', (string) stream_get_contents($err));
     }
 }

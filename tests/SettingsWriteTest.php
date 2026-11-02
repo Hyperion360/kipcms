@@ -32,7 +32,7 @@ final class SettingsWriteTest extends TestCase
 
     public function testWriteWaitsForTheSharedSaveLock(): void
     {
-        $lock = fopen($this->dir . '/.kip-save.lock', 'c');
+        $lock = fopen(\Kip\Cms\Locks::file('kip-save.lock', $this->dir), 'c');
         self::assertNotFalse($lock);
         self::assertTrue(flock($lock, LOCK_EX));
         $cmd = [PHP_BINARY, __DIR__ . '/fixtures/settings_worker.php', dirname(__DIR__) . '/vendor/autoload.php', $this->dir];

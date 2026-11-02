@@ -104,7 +104,7 @@ final class DocumentTest extends TestCase
         (new Document(['title' => 'x'], 'b'))->save($this->dir . '/a.md');
         $names = array_values(array_diff(scandir($this->dir) ?: [], ['.', '..']));
         sort($names);
-        $this->assertSame(['.kip-write.lock', 'a.md'], $names);
+        $this->assertSame(['a.md'], $names);
     }
 
     public function testSlugDerivation(): void

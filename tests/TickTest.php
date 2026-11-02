@@ -105,7 +105,7 @@ final class TickTest extends TestCase
 
     public function testHeldLockSkipsTheTick(): void
     {
-        $lock = fopen($this->fx->content . '/.kip-tick.lock', 'c');
+        $lock = fopen($this->fx->data . '/kip-tick.lock', 'c');
         self::assertNotFalse($lock);
         flock($lock, LOCK_EX);
         try {
@@ -212,7 +212,7 @@ final class TickTest extends TestCase
         $this->now = (int) strtotime('2026-12-01T09:00:00Z');
         $cfg = $this->fx->root . '/config.json';
         file_put_contents($cfg, json_encode(['db' => $this->fx->config()['db'], 'content_dir' => $this->fx->content, 'data_dir' => $this->fx->data, 'cache_db' => $this->fx->config()['cache_db']]));
-        $lock = fopen($this->fx->content . '/.kip-save.lock', 'c');
+        $lock = fopen($this->fx->data . '/kip-save.lock', 'c');
         self::assertNotFalse($lock);
         self::assertTrue(flock($lock, LOCK_EX));
         $cmd = [PHP_BINARY, __DIR__ . '/fixtures/tick_worker.php', dirname(__DIR__) . '/vendor/autoload.php', $cfg, (string) $this->now];

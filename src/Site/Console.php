@@ -14,38 +14,61 @@ use Kip\Cms\Tick;
  */
 final class Console
 {
-    public const USAGE = "Usage: php bin/kip cms:new | cms:reindex | cms:tick | cms:validate | cms:sitemap | cms:redirect | cms:backup | cms:gsc:fetch | cms:build | schedule:run | user:create\n";
+    public const USAGE = "Usage: php bin/kip cms:new | cms:reindex | cms:deploy | cms:tick | cms:validate | cms:sitemap | cms:redirect | cms:backup | cms:gsc:fetch | cms:build | schedule:run | user:create\n";
 
     /**
      * @param list<string> $argv the full argument vector: script name, command, then its arguments
      * @param array<string, mixed> $config the app config the commands read (db, content_dir, cache_db, ...)
      * @param \Closure(array<string, mixed>): \Kip\App $boot builds the app for commands that render pages (cms:build)
      * @param string $script the path of the calling bin script, which schedule:run hands to the scheduler
+     * @param resource|null $out where normal output goes (default STDOUT); a test passes a php://memory stream
+     * @param resource|null $err where notes and errors go (default STDERR)
+     * @param resource|null $in where cms:redirect --stdin and user:create read from (default STDIN)
      */
-    public static function run(array $argv, array $config, \Closure $boot, string $script): int
+    public static function run(array $argv, array $config, \Closure $boot, string $script, $out = null, $err = null, $in = null): int
+    {
+        return (new self($out ?? STDOUT, $err ?? STDERR, $in ?? STDIN))->dispatch($argv, $config, $boot, $script);
+    }
+
+    /**
+     * @param resource $out
+     * @param resource $err
+     * @param resource $in
+     */
+    private function __construct(private $out, private $err, private $in)
+    {
+    }
+
+    /**
+     * @param list<string> $argv
+     * @param array<string, mixed> $config
+     * @param \Closure(array<string, mixed>): \Kip\App $boot
+     */
+    private function dispatch(array $argv, array $config, \Closure $boot, string $script): int
     {
         if (isset($config['data_dir']) && !is_dir((string) $config['data_dir'])) {
             mkdir((string) $config['data_dir'], 0775, true);
         }
         return match ($argv[1] ?? '') {
-            'cms:reindex' => self::cmdCmsReindex($argv, $config, $boot, $script),
-            'cms:tick' => self::cmdCmsTick($argv, $config, $boot, $script),
-            'cms:validate' => self::cmdCmsValidate($argv, $config, $boot, $script),
-            'cms:backup' => self::cmdCmsBackup($argv, $config, $boot, $script),
-            'cms:sitemap' => self::cmdCmsSitemap($argv, $config, $boot, $script),
-            'user:create' => self::cmdUserCreate($argv, $config, $boot, $script),
-            'cms:redirect' => self::cmdCmsRedirect($argv, $config, $boot, $script),
-            'cms:gsc:fetch' => self::cmdCmsGscFetch($argv, $config, $boot, $script),
-            'cms:build' => self::cmdCmsBuild($argv, $config, $boot, $script),
-            'cms:new' => self::cmdCmsNew($argv, $config, $boot, $script),
-            'schedule:run' => self::cmdScheduleRun($argv, $config, $boot, $script),
-            default => self::usage(),
+            'cms:reindex' => $this->cmdCmsReindex($argv, $config, $boot, $script),
+            'cms:deploy' => $this->cmdCmsDeploy($argv, $config, $boot, $script),
+            'cms:tick' => $this->cmdCmsTick($argv, $config, $boot, $script),
+            'cms:validate' => $this->cmdCmsValidate($argv, $config, $boot, $script),
+            'cms:backup' => $this->cmdCmsBackup($argv, $config, $boot, $script),
+            'cms:sitemap' => $this->cmdCmsSitemap($argv, $config, $boot, $script),
+            'user:create' => $this->cmdUserCreate($argv, $config, $boot, $script),
+            'cms:redirect' => $this->cmdCmsRedirect($argv, $config, $boot, $script),
+            'cms:gsc:fetch' => $this->cmdCmsGscFetch($argv, $config, $boot, $script),
+            'cms:build' => $this->cmdCmsBuild($argv, $config, $boot, $script),
+            'cms:new' => $this->cmdCmsNew($argv, $config, $boot, $script),
+            'schedule:run' => $this->cmdScheduleRun($argv, $config, $boot, $script),
+            default => $this->usage(),
         };
     }
 
-    private static function usage(): int
+    private function usage(): int
     {
-        fwrite(STDERR, self::USAGE);
+        fwrite($this->err, self::USAGE);
         return 2;
     }
 
@@ -54,25 +77,69 @@ final class Console
      * @param array<string, mixed> $config
      * @param \Closure(array<string, mixed>): \Kip\App $boot
      */
-    private static function cmdCmsReindex(array $argv, array $config, \Closure $boot, string $script): int
+    private function cmdCmsReindex(array $argv, array $config, \Closure $boot, string $script): int
     {
         $r = Maintenance::fromConfig($config)->reindex();
-        fwrite(STDOUT, sprintf("Indexed %d files, %d errors, page cache purged.\n", count($r->indexed), count($r->errors)));
+        fwrite($this->out, sprintf("Indexed %d files, %d errors, page cache purged.\n", count($r->indexed), count($r->errors)));
         foreach ($r->errors as $path => $why) {
-            fwrite(STDERR, "$path: $why\n");
+            fwrite($this->err, "$path: $why\n");
         }
         // Validator hints: warnings only, they never change the exit code.
         $v = Maintenance::fromConfig($config)->validate();
         if (!$v->isEmpty()) {
-            fwrite(STDERR, sprintf("%d validation %s:\n", $v->total(), $v->total() === 1 ? 'problem' : 'problems'));
+            fwrite($this->err, sprintf("%d validation %s:\n", $v->total(), $v->total() === 1 ? 'problem' : 'problems'));
             foreach ($v->shown() as $violation) {
-                fwrite(STDERR, '  ' . $violation . "\n");
+                fwrite($this->err, '  ' . $violation . "\n");
             }
             if ($v->hidden() > 0) {
-                fwrite(STDERR, sprintf("  ... and %d more\n", $v->hidden()));
+                fwrite($this->err, sprintf("  ... and %d more\n", $v->hidden()));
             }
         }
         return $r->errors === [] ? 0 : 1;
+    }
+
+    /**
+     * The one command a deploy script runs: rebuild the index, then clear the whole page cache,
+     * because a template, config or route change alters pages no content write touched. With
+     * --validate, content problems also fail the run, so a deploy stops before a bad tree goes live.
+     * Exit 0 clean, 1 when a file could not be indexed or (with --validate) validation found problems.
+     *
+     * @param list<string> $argv
+     * @param array<string, mixed> $config
+     * @param \Closure(array<string, mixed>): \Kip\App $boot
+     */
+    private function cmdCmsDeploy(array $argv, array $config, \Closure $boot, string $script): int
+    {
+        $flags = array_slice($argv, 2);
+        $validate = in_array('--validate', $flags, true);
+        $unknown = array_values(array_diff($flags, ['--validate']));
+        if ($unknown !== []) {
+            fwrite($this->err, "Usage: php bin/kip cms:deploy [--validate]\n");
+            return 2;
+        }
+        $m = Maintenance::fromConfig($config);
+        $r = $m->deploy();
+        fwrite($this->out, sprintf("Indexed %d files, %d errors, whole page cache cleared.\n", count($r->indexed), count($r->errors)));
+        foreach ($r->errors as $path => $why) {
+            fwrite($this->err, "$path: $why\n");
+        }
+        $failed = $r->errors !== [];
+        if ($validate) {
+            $v = $m->validate();
+            if ($v->isEmpty()) {
+                fwrite($this->out, "No validation problems.\n");
+            } else {
+                $failed = true;
+                fwrite($this->err, sprintf("%d validation %s:\n", $v->total(), $v->total() === 1 ? 'problem' : 'problems'));
+                foreach ($v->shown() as $violation) {
+                    fwrite($this->err, '  ' . $violation . "\n");
+                }
+                if ($v->hidden() > 0) {
+                    fwrite($this->err, sprintf("  ... and %d more\n", $v->hidden()));
+                }
+            }
+        }
+        return $failed ? 1 : 0;
     }
 
     /**
@@ -80,14 +147,14 @@ final class Console
      * @param array<string, mixed> $config
      * @param \Closure(array<string, mixed>): \Kip\App $boot
      */
-    private static function cmdCmsTick(array $argv, array $config, \Closure $boot, string $script): int
+    private function cmdCmsTick(array $argv, array $config, \Closure $boot, string $script): int
     {
         $r = Tick::fromConfig($config)->run();
         if (!$r->ran) {
-            fwrite(STDOUT, "Skipped: another tick is running.\n");
+            fwrite($this->out, "Skipped: another tick is running.\n");
             return 0;
         }
-        fwrite(STDOUT, sprintf(
+        fwrite($this->out, sprintf(
             "Flipped %d scheduled, scanned %d changed files, cache %s, pruned %d old analytics events.\n",
             count($r->flipped),
             count($r->drift),
@@ -95,7 +162,7 @@ final class Console
             $r->eventsPruned
         ));
         foreach ($r->errors as $path => $why) {
-            fwrite(STDERR, "$path: $why\n");
+            fwrite($this->err, "$path: $why\n");
         }
         // Like cms:reindex: a file that could not be read is a failure the cron should show.
         return $r->errors === [] ? 0 : 1;
@@ -106,28 +173,28 @@ final class Console
      * @param array<string, mixed> $config
      * @param \Closure(array<string, mixed>): \Kip\App $boot
      */
-    private static function cmdCmsValidate(array $argv, array $config, \Closure $boot, string $script): int
+    private function cmdCmsValidate(array $argv, array $config, \Closure $boot, string $script): int
     {
         // Rebuilds the index first (it is disposable), so author references resolve against fresh data.
         $m = Maintenance::fromConfig($config);
         $r = $m->reindex();
         foreach ($r->errors as $path => $why) {
-            fwrite(STDERR, "$path: $why\n");
+            fwrite($this->err, "$path: $why\n");
         }
         $v = $m->validate();
         if ($v->isEmpty()) {
-            fwrite(STDOUT, "No validation problems.\n");
+            fwrite($this->out, "No validation problems.\n");
         } else {
-            fwrite(STDOUT, sprintf("%d validation %s:\n", $v->total(), $v->total() === 1 ? 'problem' : 'problems'));
+            fwrite($this->out, sprintf("%d validation %s:\n", $v->total(), $v->total() === 1 ? 'problem' : 'problems'));
             foreach ($v->shown() as $violation) {
-                fwrite(STDOUT, '  ' . $violation . "\n");
+                fwrite($this->out, '  ' . $violation . "\n");
             }
             if ($v->hidden() > 0) {
-                fwrite(STDOUT, sprintf("  ... and %d more\n", $v->hidden()));
+                fwrite($this->out, sprintf("  ... and %d more\n", $v->hidden()));
             }
         }
         foreach ($m->notes() as $note) {
-            fwrite(STDOUT, "Note: $note\n");
+            fwrite($this->out, "Note: $note\n");
         }
         return $v->isEmpty() && $r->errors === [] ? 0 : 1;
     }
@@ -137,7 +204,7 @@ final class Console
      * @param array<string, mixed> $config
      * @param \Closure(array<string, mixed>): \Kip\App $boot
      */
-    private static function cmdCmsBackup(array $argv, array $config, \Closure $boot, string $script): int
+    private function cmdCmsBackup(array $argv, array $config, \Closure $boot, string $script): int
     {
         // php bin/kip cms:backup [--dir=path] [--keep-days=14]
         $flags = [];
@@ -147,16 +214,16 @@ final class Console
         }
         $keep = $flags['keep-days'] ?? (string) \Kip\Cms\Backups::DEFAULT_KEEP_DAYS;
         if (array_diff_key($flags, ['dir' => 1, 'keep-days' => 1]) !== [] || preg_match('/^[1-9][0-9]{0,4}$/D', $keep) !== 1) {
-            fwrite(STDERR, "Usage: php bin/kip cms:backup [--dir=path] [--keep-days=14]\n");
+            fwrite($this->err, "Usage: php bin/kip cms:backup [--dir=path] [--keep-days=14]\n");
             return 2;
         }
         try {
             $out = \Kip\Cms\Backups::run($config, ($flags['dir'] ?? '') !== '' ? $flags['dir'] : null, (int) $keep);
         } catch (\Throwable $e) {
-            fwrite(STDERR, 'Backup failed: ' . $e->getMessage() . "\n");
+            fwrite($this->err, 'Backup failed: ' . $e->getMessage() . "\n");
             return 1;
         }
-        fwrite(STDOUT, "Backup written to $out\n");
+        fwrite($this->out, "Backup written to $out\n");
         return 0;
     }
 
@@ -165,16 +232,16 @@ final class Console
      * @param array<string, mixed> $config
      * @param \Closure(array<string, mixed>): \Kip\App $boot
      */
-    private static function cmdCmsSitemap(array $argv, array $config, \Closure $boot, string $script): int
+    private function cmdCmsSitemap(array $argv, array $config, \Closure $boot, string $script): int
     {
         // Counts what sitemap.xml lists right now, then clears the cached pages so the next request rebuilds it.
         $db = new \Kip\Database((string) $config['db']['dsn']);
         $settings = \Kip\Cms\Settings::fromConfig($config);
         $xml = \Kip\Cms\Sitemap::xml((new \Kip\Cms\Query($db))->sitemapRows(), $settings->baseUrl() ?: 'http://localhost', $settings->timezone(), \Kip\Cms\Site\Urls::fromConfig($config));
         \Kip\Cms\CachePurger::fromConfig($config)->purgeContent();
-        fwrite(STDOUT, sprintf("Sitemap lists %d URLs, cached pages cleared.\n", substr_count($xml, '<loc>')));
+        fwrite($this->out, sprintf("Sitemap lists %d URLs, cached pages cleared.\n", substr_count($xml, '<loc>')));
         if ($settings->baseUrl() === '') {
-            fwrite(STDERR, "Note: base_url is not set in settings.json, so the live site answers 404 for /sitemap.xml.\n");
+            fwrite($this->err, "Note: base_url is not set in settings.json, so the live site answers 404 for /sitemap.xml.\n");
         }
         return 0;
     }
@@ -184,12 +251,12 @@ final class Console
      * @param array<string, mixed> $config
      * @param \Closure(array<string, mixed>): \Kip\App $boot
      */
-    private static function cmdUserCreate(array $argv, array $config, \Closure $boot, string $script): int
+    private function cmdUserCreate(array $argv, array $config, \Closure $boot, string $script): int
     {
         // php bin/kip user:create <email> <password> [--admin]
         [$email, $password] = [$argv[2] ?? '', $argv[3] ?? ''];
         if ($email === '' || strlen($password) < 8) {
-            fwrite(STDERR, "Usage: php bin/kip user:create <email> <password at least 8 characters> [--admin]\n");
+            fwrite($this->err, "Usage: php bin/kip user:create <email> <password at least 8 characters> [--admin]\n");
             return 2;
         }
         $pdo = \Kip\Cms\ContentDb::open(substr((string) $config['db']['dsn'], strlen('sqlite:')));
@@ -198,10 +265,10 @@ final class Console
             $pdo->prepare('INSERT INTO users (email, password_hash, is_admin) VALUES (?, ?, ?)')
                 ->execute([$email, password_hash($password, PASSWORD_DEFAULT), in_array('--admin', $argv, true) ? 1 : 0]);
         } catch (\PDOException) {
-            fwrite(STDERR, "A user with that email already exists.\n");
+            fwrite($this->err, "A user with that email already exists.\n");
             return 1;
         }
-        fwrite(STDOUT, "Created $email.\n");
+        fwrite($this->out, "Created $email.\n");
         return 0;
     }
 
@@ -210,7 +277,7 @@ final class Console
      * @param array<string, mixed> $config
      * @param \Closure(array<string, mixed>): \Kip\App $boot
      */
-    private static function cmdCmsRedirect(array $argv, array $config, \Closure $boot, string $script): int
+    private function cmdCmsRedirect(array $argv, array $config, \Closure $boot, string $script): int
     {
         // php bin/kip cms:redirect <from> <to> [--status=301|302] [--reason=text]
         // php bin/kip cms:redirect --stdin [--status=...] [--reason=...]   (lines of "from<TAB>to")
@@ -229,7 +296,7 @@ final class Console
         $status = (int) ($flags['status'] ?? 301);
         $stdin = array_key_exists('stdin', $flags);
         if (($stdin && $args !== []) || (!$stdin && count($args) !== 2) || array_diff_key($flags, ['status' => 1, 'reason' => 1, 'stdin' => 1]) !== []) {
-            fwrite(STDERR, $usage);
+            fwrite($this->err, $usage);
             return 2;
         }
         $pdo = \Kip\Cms\ContentDb::open(substr((string) $config['db']['dsn'], strlen('sqlite:')));
@@ -237,25 +304,25 @@ final class Console
         $redirects = new \Kip\Cms\Redirects($pdo, \Kip\Cms\CachePurger::fromConfig($config));
         $reason = ($flags['reason'] ?? '') !== '' ? $flags['reason'] : 'cli';
         if ($stdin) {
-            $r = $redirects->bulk((string) stream_get_contents(STDIN), $status, $reason);
-            fwrite(STDOUT, sprintf("Added or changed %d, unchanged %d, refused %d.\n", count($r['applied']), $r['unchanged'], count($r['errors'])));
+            $r = $redirects->bulk((string) stream_get_contents($this->in), $status, $reason);
+            fwrite($this->out, sprintf("Added or changed %d, unchanged %d, refused %d.\n", count($r['applied']), $r['unchanged'], count($r['errors'])));
             foreach ($r['errors'] as $e) {
-                fwrite(STDERR, $e . "\n");
+                fwrite($this->err, $e . "\n");
             }
             foreach ($r['shadowed'] as $p) {
-                fwrite(STDERR, "Note: $p is a live page, so its redirect has no effect until that page is removed or renamed.\n");
+                fwrite($this->err, "Note: $p is a live page, so its redirect has no effect until that page is removed or renamed.\n");
             }
             return $r['errors'] === [] ? 0 : 1;
         }
         try {
             $changed = $redirects->put($args[0], $args[1], $status, $reason);
         } catch (\Kip\Cms\RedirectException $e) {
-            fwrite(STDERR, $e->getMessage() . "\n");
+            fwrite($this->err, $e->getMessage() . "\n");
             return 1;
         }
-        fwrite(STDOUT, ($changed ? 'Redirect saved: ' : 'Already in place: ') . "{$args[0]} -> {$args[1]} ($status), page cache purged.\n");
+        fwrite($this->out, ($changed ? 'Redirect saved: ' : 'Already in place: ') . "{$args[0]} -> {$args[1]} ($status), page cache purged.\n");
         if ($redirects->shadowedByLivePage($args[0])) {
-            fwrite(STDERR, "Note: {$args[0]} is a live page, so this redirect has no effect until that page is removed or renamed.\n");
+            fwrite($this->err, "Note: {$args[0]} is a live page, so this redirect has no effect until that page is removed or renamed.\n");
         }
         return 0;
     }
@@ -265,7 +332,7 @@ final class Console
      * @param array<string, mixed> $config
      * @param \Closure(array<string, mixed>): \Kip\App $boot
      */
-    private static function cmdCmsGscFetch(array $argv, array $config, \Closure $boot, string $script): int
+    private function cmdCmsGscFetch(array $argv, array $config, \Closure $boot, string $script): int
     {
         // php bin/kip cms:gsc:fetch [--date=YYYY-MM-DD]
         $date = null;
@@ -273,7 +340,7 @@ final class Console
             if (str_starts_with($a, '--date=')) {
                 $date = substr($a, 7);
             } else {
-                fwrite(STDERR, "Usage: php bin/kip cms:gsc:fetch [--date=YYYY-MM-DD]\n");
+                fwrite($this->err, "Usage: php bin/kip cms:gsc:fetch [--date=YYYY-MM-DD]\n");
                 return 2;
             }
         }
@@ -283,11 +350,11 @@ final class Console
         try {
             $done = $gsc->fetch($date);
         } catch (\Kip\Cms\GscException $e) {
-            fwrite(STDERR, 'Search Console import failed: ' . $e->getMessage() . "\n");
+            fwrite($this->err, 'Search Console import failed: ' . $e->getMessage() . "\n");
             return 1;
         }
         foreach ($done as $d => $n) {
-            fwrite(STDOUT, sprintf("%s: %d pages, %d queries stored.\n", $d, $n['pages'], $n['queries']));
+            fwrite($this->out, sprintf("%s: %d pages, %d queries stored.\n", $d, $n['pages'], $n['queries']));
         }
         return 0;
     }
@@ -297,7 +364,7 @@ final class Console
      * @param array<string, mixed> $config
      * @param \Closure(array<string, mixed>): \Kip\App $boot
      */
-    private static function cmdCmsBuild(array $argv, array $config, \Closure $boot, string $script): int
+    private function cmdCmsBuild(array $argv, array $config, \Closure $boot, string $script): int
     {
         // php bin/kip cms:build [--out=DIR] [--origin=URL] [--assets=DIR]
         // php bin/kip cms:build --s3-bucket=NAME --s3-endpoint=URL [--s3-region=R] [--s3-prefix=P] [--s3-virtual-host] [--origin=URL]
@@ -329,7 +396,7 @@ final class Console
             || ($pruneKeep !== [] && (!(array_key_exists('prune', $flags) || array_key_exists('dry-run', $flags)) || $toS3 || in_array('', $pruneKeep, true)))
             || (($flags['prune'] ?? '') !== '' || ($flags['dry-run'] ?? '') !== '' || ($flags['alias-pages'] ?? '') !== '' || ($flags['client-search'] ?? '') !== '')
         ) {
-            fwrite(STDERR, $usage);
+            fwrite($this->err, $usage);
             return 2;
         }
         $buildConfig = $config;
@@ -342,7 +409,7 @@ final class Console
                 $key = (string) (getenv('KIP_S3_ACCESS_KEY_ID') ?: getenv('AWS_ACCESS_KEY_ID'));
                 $secret = (string) (getenv('KIP_S3_SECRET_ACCESS_KEY') ?: getenv('AWS_SECRET_ACCESS_KEY'));
                 if ($key === '' || $secret === '') {
-                    fwrite(STDERR, "Set KIP_S3_ACCESS_KEY_ID and KIP_S3_SECRET_ACCESS_KEY in the environment.\n");
+                    fwrite($this->err, "Set KIP_S3_ACCESS_KEY_ID and KIP_S3_SECRET_ACCESS_KEY in the environment.\n");
                     return 2;
                 }
                 $destination = new \Kip\Cms\Export\S3Destination(new \Kip\Cms\S3(
@@ -363,28 +430,28 @@ final class Console
             }
             $report = $exporter->build($destination, array_key_exists('prune', $flags), array_key_exists('dry-run', $flags));
         } catch (\Kip\Cms\Export\BuildException | \Kip\Cms\S3Exception $e) {
-            fwrite(STDERR, 'Build failed: ' . $e->getMessage() . "\n");
+            fwrite($this->err, 'Build failed: ' . $e->getMessage() . "\n");
             return 1;
         }
         foreach ($report->warnings as $w) {
-            fwrite(STDERR, "Note: $w\n");
+            fwrite($this->err, "Note: $w\n");
         }
         $n = count($report->pruned);
         if ($report->dryRun) {
-            fwrite(STDOUT, sprintf("Dry run: nothing written or deleted. Would delete %d %s from %s%s\n", $n, $n === 1 ? 'file' : 'files', $where, $n === 0 ? '.' : ':'));
+            fwrite($this->out, sprintf("Dry run: nothing written or deleted. Would delete %d %s from %s%s\n", $n, $n === 1 ? 'file' : 'files', $where, $n === 0 ? '.' : ':'));
             foreach ($report->pruned as $t) {
-                fwrite(STDOUT, "  $t\n");
+                fwrite($this->out, "  $t\n");
             }
             if ($report->kept !== []) {
-                fwrite(STDOUT, "Kept (protected): " . implode(', ', $report->kept) . "\n");
+                fwrite($this->out, "Kept (protected): " . implode(', ', $report->kept) . "\n");
             }
             return 0;
         }
-        fwrite(STDOUT, sprintf("Built %d files into %s: %d written, %d unchanged.\n", $report->total(), $where, count($report->written), $report->skipped));
+        fwrite($this->out, sprintf("Built %d files into %s: %d written, %d unchanged.\n", $report->total(), $where, count($report->written), $report->skipped));
         if (array_key_exists('prune', $flags)) {
-            fwrite(STDOUT, sprintf("Deleted %d stale %s.\n", $n, $n === 1 ? 'file' : 'files'));
+            fwrite($this->out, sprintf("Deleted %d stale %s.\n", $n, $n === 1 ? 'file' : 'files'));
             if ($report->kept !== []) {
-                fwrite(STDOUT, "Kept (protected): " . implode(', ', $report->kept) . "\n");
+                fwrite($this->out, "Kept (protected): " . implode(', ', $report->kept) . "\n");
             }
         }
         return 0;
@@ -395,7 +462,7 @@ final class Console
      * @param array<string, mixed> $config
      * @param \Closure(array<string, mixed>): \Kip\App $boot
      */
-    private static function cmdCmsNew(array $argv, array $config, \Closure $boot, string $script): int
+    private function cmdCmsNew(array $argv, array $config, \Closure $boot, string $script): int
     {
         // php bin/kip cms:new <post|page|docs> <slug> [--section=NAME]
         $usage = "Usage: php bin/kip cms:new <post|page|docs> <slug> [--section=NAME]   (--section is required for docs)\n";
@@ -410,19 +477,19 @@ final class Console
             }
         }
         if (count($args) !== 2 || array_diff_key($flags, ['section' => 1]) !== []) {
-            fwrite(STDERR, $usage);
+            fwrite($this->err, $usage);
             return 2;
         }
         try {
             $created = \Kip\Cms\Skeleton::create((string) $config['content_dir'], $args[0], $args[1], $flags['section'] ?? '');
         } catch (\InvalidArgumentException $e) {
-            fwrite(STDERR, $e->getMessage() . "\n" . $usage);
+            fwrite($this->err, $e->getMessage() . "\n" . $usage);
             return 2;
         } catch (\RuntimeException $e) {
-            fwrite(STDERR, $e->getMessage() . "\n");
+            fwrite($this->err, $e->getMessage() . "\n");
             return 1;
         }
-        fwrite(STDOUT, "Created {$config['content_dir']}/$created as a draft. Edit it, then run: php bin/kip cms:reindex\n");
+        fwrite($this->out, "Created {$config['content_dir']}/$created as a draft. Edit it, then run: php bin/kip cms:reindex\n");
         return 0;
     }
 
@@ -431,7 +498,7 @@ final class Console
      * @param array<string, mixed> $config
      * @param \Closure(array<string, mixed>): \Kip\App $boot
      */
-    private static function cmdScheduleRun(array $argv, array $config, \Closure $boot, string $script): int
+    private function cmdScheduleRun(array $argv, array $config, \Closure $boot, string $script): int
     {
         // From a once-a-minute system cron entry. Exits non-zero when any due job failed.
         return (new \Kip\Cron\Scheduler((string) $config['app_dir'], $script))->runDue(new \DateTimeImmutable());

@@ -46,10 +46,11 @@ final class Tick
         private readonly Settings $settings,
         ?\Closure $clock = null,
         ?Urls $urls = null,
+        private readonly string $runtimeDir = '',
     ) {
         $this->root = rtrim($contentDir, '/');
         $this->clock = $clock ?? static fn(): int => time();
-        $this->saver = new Admin\Saver($db, $indexer, $purger, new Revisions($db, $this->clock), $settings, $contentDir, $this->clock, $urls);
+        $this->saver = new Admin\Saver($db, $indexer, $purger, new Revisions($db, $this->clock), $settings, $contentDir, $this->clock, $urls, $runtimeDir);
     }
 
     /**
@@ -64,7 +65,7 @@ final class Tick
         ContentDb::migrate($pdo);
         $content = (string) $config['content_dir'];
         $urls = Urls::fromConfig($config);
-        return new self($pdo, new Indexer($pdo, $content, $clock, null, $urls), $content, CachePurger::fromConfig($config), Settings::fromConfig($config), $clock, $urls);
+        return new self($pdo, new Indexer($pdo, $content, $clock, null, $urls), $content, CachePurger::fromConfig($config), Settings::fromConfig($config), $clock, $urls, Locks::runtimeDir($config));
     }
 
     /** Runs at most once per wall-clock minute. A cheap read when nothing is due. */
@@ -85,7 +86,7 @@ final class Tick
     private function tick(bool $recheck): TickReport
     {
         $report = new TickReport();
-        $lock = @fopen($this->root . '/.kip-tick.lock', 'c');
+        $lock = @fopen(Locks::file('kip-tick.lock', $this->root, $this->runtimeDir), 'c');
         if ($lock === false) {
             return $report;
         }

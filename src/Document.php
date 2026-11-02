@@ -86,22 +86,23 @@ final class Document
     /**
      * Atomic save: write a temp file beside the target, then rename over it,
      * all under an exclusive lock so concurrent writers serialize and a
-     * reader never sees a partial file. Returns the new file hash.
+     * reader never sees a partial file. The lock file lives in $runtimeDir (see Locks), not beside the
+     * target. Returns the new file hash.
      */
-    public function save(string $file): string
+    public function save(string $file, string $runtimeDir = ''): string
     {
         $dir = dirname($file);
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
             throw new \RuntimeException("cannot create directory: $dir");
         }
         $bytes = $this->render();
-        $lock = @fopen($dir . '/.kip-write.lock', 'c');
+        $lock = @fopen(Locks::file('kip-write-' . substr(sha1($dir), 0, 12) . '.lock', $dir, $runtimeDir), 'c');
         if ($lock === false || !flock($lock, LOCK_EX)) {
             throw new \RuntimeException("cannot lock directory for write: $dir");
         }
         $tmp = $dir . '/.' . basename($file) . '.tmp.' . bin2hex(random_bytes(6));
         try {
-            if (file_put_contents($tmp, $bytes) !== strlen($bytes)) {
+            if (@file_put_contents($tmp, $bytes) !== strlen($bytes)) {
                 throw new \RuntimeException("short write to $tmp");
             }
             if (is_file($file)) {

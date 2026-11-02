@@ -6,6 +6,7 @@ namespace Kip\Cms\Admin;
 use Kip\Cms\CachePurger;
 use Kip\Cms\Document;
 use Kip\Cms\Indexer;
+use Kip\Cms\Locks;
 use Kip\Cms\RedirectException;
 use Kip\Cms\Redirects;
 use Kip\Cms\Revisions;
@@ -55,6 +56,7 @@ final class Saver
         string $contentDir,
         ?\Closure $clock = null,
         ?Urls $urls = null,
+        private readonly string $runtimeDir = '',
     ) {
         $this->urls = $urls ?? new Urls();
         $this->root = rtrim($contentDir, '/');
@@ -116,7 +118,7 @@ final class Saver
             if ($prev !== null) {
                 $this->revisions->snapshot($rel, $prev, $by, $reason);
             }
-            $hash = $doc->save($abs);
+            $hash = $doc->save($abs, $this->runtimeDir);
             $this->indexer->indexFile($rel);
             $this->purger->purgeContent();
             $this->setPending(false);
@@ -144,7 +146,7 @@ final class Saver
                 return false;
             }
             $this->revisions->snapshot($rel, $raw, $by, 'publish');
-            $doc->withMeta(array_merge($doc->meta, ['status' => 'published']))->save($abs);
+            $doc->withMeta(array_merge($doc->meta, ['status' => 'published']))->save($abs, $this->runtimeDir);
             $this->indexer->indexFile($rel);
             return true;
         });
@@ -242,7 +244,7 @@ final class Saver
      */
     private function locked(\Closure $work): mixed
     {
-        $lock = fopen($this->root . '/.kip-save.lock', 'c');
+        $lock = fopen(Locks::file('kip-save.lock', $this->root, $this->runtimeDir), 'c');
         if ($lock === false || !flock($lock, LOCK_EX)) {
             throw new \RuntimeException('cannot lock the content directory for a save');
         }

@@ -16,6 +16,7 @@ use Kip\Cms\Members;
 use Kip\Cms\Performance;
 use Kip\Cms\Redirects;
 use Kip\Cms\Revisions;
+use Kip\Cms\Locks;
 use Kip\Cms\Settings;
 use Kip\Cms\Site\Controllers\AuthController;
 use Kip\Cms\Site\Controllers\BlogController;
@@ -99,7 +100,7 @@ final class Site
         if (($options['not_found'] ?? true) !== false) {
             $app->notFound(static fn(\Kip\Http\Request $r): \Kip\Http\Response => $redirects->response($r) ?? $miss->respond($r));
         }
-        $app->container->instance(Saver::class, new Saver($pdo, new Indexer($pdo, $content, null, null, $urls), $purger, $revisions, $settings, $content, null, $urls));
+        $app->container->instance(Saver::class, new Saver($pdo, new Indexer($pdo, $content, null, null, $urls), $purger, $revisions, $settings, $content, null, $urls, Locks::runtimeDir($config)));
 
         // Narrow patterns first, the catch-alls last.
         if ($urls->authRoutes()) {
@@ -170,7 +171,7 @@ final class Site
     /** @return array<string, mixed> */
     private static function config(App $app): array
     {
-        $keys = ['data_dir', 'db', 'content_dir', 'media_dir', 'media_mover', 'media_max_bytes', 'caps', 'members_cross_site', 'cache_db', 'cms'];
+        $keys = ['data_dir', 'db', 'content_dir', 'media_dir', 'media_mover', 'media_max_bytes', 'caps', 'members_cross_site', 'cache_db', 'cms', 'runtime_dir'];
         $config = [];
         foreach ($keys as $k) {
             $v = $app->config($k);

@@ -27,6 +27,7 @@ $config['cms'] = [
 - `views`: a directory of your own templates. A file there replaces the package template of the same name.
 - `layout`: see below.
 - `admin`: a callable that names the signed-in admin from your own session. See "Sessions and Sign-in".
+- `runtime_dir` (an app config key, not a mount option): where lock files go. Defaults to the data directory.
 - `not_found`: set `false` to keep your own `notFound` handler. Then call `Redirects::response($request)` yourself if you want legacy redirects.
 
 A host that owns `/` keeps its home page by switching off `home`, `pages` and `search` (the page catch-all would swallow every top-level address).

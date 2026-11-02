@@ -13,8 +13,11 @@ final class Settings
     /** The keys a host app can set under config['cms'] ahead of settings.json. */
     public const HOST_KEYS = ['base_url', 'name', 'language', 'timezone'];
 
-    /** @param array<string, string> $overrides host app values that win over settings.json, keyed by HOST_KEYS */
-    public function __construct(private readonly string $contentDir, private readonly array $overrides = [])
+    /**
+     * @param array<string, string> $overrides host app values that win over settings.json, keyed by HOST_KEYS
+     * @param string $runtimeDir where the save lock lives (see Locks); empty uses the temp fallback
+     */
+    public function __construct(private readonly string $contentDir, private readonly array $overrides = [], private readonly string $runtimeDir = '')
     {
     }
 
@@ -36,7 +39,7 @@ final class Settings
             }
         }
         $dir = is_string($config['content_dir'] ?? null) ? $config['content_dir'] : '';
-        return new self($dir, $overrides);
+        return new self($dir, $overrides, Locks::runtimeDir($config));
     }
 
     public function path(): string
@@ -178,7 +181,7 @@ final class Settings
             throw new \RuntimeException('cannot create ' . $this->contentDir);
         }
         // The same lock the Saver takes, so a settings write never lands in the middle of a content save.
-        $lock = @fopen($this->contentDir . '/.kip-save.lock', 'c');
+        $lock = @fopen(Locks::file('kip-save.lock', $this->contentDir, $this->runtimeDir), 'c');
         if ($lock === false || !flock($lock, LOCK_EX)) {
             throw new \RuntimeException('cannot lock the content directory for a settings write');
         }

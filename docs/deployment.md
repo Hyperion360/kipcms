@@ -51,6 +51,8 @@ Search result pages are never page-cached. They carry `X-Robots-Tag: noindex`, w
 | `KIP_GSC_CREDENTIALS`, `KIP_GSC_SITE` | The Search Console import. |
 | `KIP_ORIGIN`, `KIP_S3_ACCESS_KEY_ID`, `KIP_S3_SECRET_ACCESS_KEY` | Static export. |
 
+Lock files (the tick, and the lock that serializes saves) are runtime state and never go in `content/`. They live in the runtime directory: the `runtime_dir` key in the app config, or the data directory when it is not set. Point `runtime_dir` somewhere writable and local (not a network share) when the data directory sits on one.
+
 ## Purging a CDN in Front
 
 KipCMS purges its own page cache on every write. If a CDN or reverse proxy sits in front of the live site, it needs a signal too. Each successful admin write (a save, publish, unpublish, restore, settings change, media upload, author change) answers with the header `X-Kip-Cache-Invalidate: /*`. Configure the proxy to purge on that header, or purge on every non-GET request to `/admin/cms`. The value is always the wildcard, because any write can change any page (a settings change touches every page, and a slug change touches listings and redirects). Redirects written by the indexer, the tick or `cms:redirect` happen outside a web request and carry no header, so purge after running those from a script.
@@ -65,7 +67,13 @@ The admin never ships static. Keep the PHP site somewhere private for writing, a
 
 ## Updating
 
-Pull the new code, run `composer install`, and run `php bin/kip cms:reindex`. The index is disposable, so a format change never needs a migration of your content.
+Pull the new code, run `composer install`, and run `php bin/kip cms:deploy`. The index is disposable, so a format change never needs a migration of your content.
+
+`cms:deploy` is the one command for a deploy script. It rebuilds the index and then clears the whole page cache, because a changed template, config value or route map alters pages that no content write touched (`cms:reindex` clears only the cache for content tables). Add `--validate` to make content problems fail the run as well:
+
+    composer install --no-dev --optimize-autoloader && php bin/kip cms:deploy --validate || exit 1
+
+It exits 0 when everything indexed (and, with `--validate`, nothing was flagged), 1 when a file could not be indexed or validation found problems, and 2 for an unknown flag. Messages go to STDOUT and STDERR, one line per problem with file, line, code and hint.
 
 ## Known Limits
 

@@ -52,6 +52,17 @@ final class Maintenance
         return (new Performance($this->db, $this->urls))->unresolvedTargets();
     }
 
+    /**
+     * Reindex, then clear the whole page cache. For a deploy: a changed template, config or route
+     * map alters pages that no content write touched, so the narrow purge reindex() does is not enough.
+     */
+    public function deploy(): IndexReport
+    {
+        $report = $this->reindex();
+        $this->purger->purgeAll();
+        return $report;
+    }
+
     public function reindex(): IndexReport
     {
         $report = $this->indexer->rebuild();
