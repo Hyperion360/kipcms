@@ -40,7 +40,7 @@ final class DocsModeTest extends TestCase
     /** Just the docs sidebar, so the site header's own aria-current does not count. */
     private static function sidebar(string $body): string
     {
-        self::assertSame(1, preg_match('~<nav aria-label="Docs">.*?</nav>~s', $body, $m));
+        self::assertSame(1, preg_match('~<nav class="docs-nav" aria-label="Docs">.*?</nav>~s', $body, $m));
         return $m[0];
     }
 
@@ -181,7 +181,7 @@ final class DocsModeTest extends TestCase
     {
         $this->doc('docs/guide/01-install.md', 'Install', "  section: guide\n  order: 1\n", "## Fish & <chips>\n\ntext\n\n### Sub part\n\n#### Too deep\n");
         $body = $this->get('/docs/guide/install');
-        self::assertStringContainsString('<nav aria-label="On this page">', $body);
+        self::assertStringContainsString('<nav class="toc" aria-label="On this page">', $body);
         self::assertStringContainsString('<a href="#fish-chips">Fish &amp; &lt;chips&gt;</a>', $body);
         self::assertStringContainsString('<a href="#sub-part">Sub part</a>', $body);
         self::assertStringNotContainsString('<a href="#too-deep">', $body);

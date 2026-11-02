@@ -1,4 +1,4 @@
-<nav aria-label="Docs">
+<nav class="docs-nav" aria-label="Docs">
 <?php foreach ($sections as $s):
     $open = ($current ?? null) === null || $current[0] === $s['section']; ?>
   <details<?= $open ? ' open' : '' ?>>

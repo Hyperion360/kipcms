@@ -1,5 +1,6 @@
 <?php
 /** @var \Kip\View $this */
+$home = isset($urls) && $urls !== null ? ($urls->home() ?? '/') : '/';
 ?>
 <!doctype html>
 <html lang="<?= $this->e($lang ?? 'en') ?>">
@@ -8,34 +9,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?= $this->e($title ?? 'Site') ?></title>
 <?= $head ?? '' ?>  <link rel="icon" href="data:,">
-  <style>
-    body{font:1rem/1.6 system-ui,sans-serif;margin:0;color:#1a1a1a;background:#fff}
-    a{color:#0b5cad}
-    .wrap{max-width:46rem;margin:0 auto;padding:0 1rem}
-    header nav a{margin-right:1rem}
-    header{border-bottom:1px solid #ddd;padding:1rem 0}
-    footer{border-top:1px solid #ddd;margin-top:3rem;padding:1rem 0;color:#555}
-    .docs{display:grid;grid-template-columns:14rem 1fr;gap:2rem}
-    @media (max-width:40rem){.docs{grid-template-columns:1fr}}
-    mark{background:#fff3a3}
-  </style>
+<?php if (($stylesheet ?? '') !== ''): ?>
+  <link rel="stylesheet" href="<?= $this->e($stylesheet) ?>">
+<?php endif; ?>
 </head>
-<body>
-  <header>
-    <div class="wrap">
-      <nav aria-label="Primary">
-        <strong><?= $this->e($site ?? '') ?></strong>
+<body class="site">
+  <a class="skip-link" href="#main">Skip to Content</a>
+  <header class="site-head">
+    <a class="brand" href="<?= $this->e($home) ?>"><?= $this->e($site ?? '') ?></a>
+    <nav class="site-nav" aria-label="Primary">
 <?php foreach ($nav ?? [] as $item): ?>
-        <a href="<?= $this->e($item['href']) ?>"<?= $item['current'] ? ' aria-current="page"' : '' ?>><?= $this->e($item['label']) ?></a>
+      <a href="<?= $this->e($item['href']) ?>"<?= $item['current'] ? ' aria-current="page"' : '' ?>><?= $this->e($item['label']) ?></a>
 <?php endforeach; ?>
-      </nav>
-    </div>
+    </nav>
   </header>
-  <main class="wrap">
+  <main class="site-main" id="main">
 <?= $content ?>
   </main>
-  <footer>
-    <div class="wrap"><?= $this->e($site ?? '') ?></div>
+  <footer class="site-foot">
+    <p class="foot-brand"><?= $this->e($site ?? '') ?></p>
+    <nav class="foot-nav" aria-label="Footer">
+<?php foreach ($nav ?? [] as $item): ?>
+      <a href="<?= $this->e($item['href']) ?>"><?= $this->e($item['label']) ?></a>
+<?php endforeach; ?>
+    </nav>
   </footer>
 <?= $beacon ?? '' ?></body>
 </html>

@@ -31,6 +31,7 @@ final class Frame
             'head' => $seo === null ? $this->head->notFound() : $this->head->block($seo),
             'nav' => $this->nav(),
             'urls' => $this->urls,
+            'stylesheet' => Stylesheet::href($this->urls),
             'path' => $this->request->path,
             'beacon' => $this->beacon($title === '' ? $site : $title, $extra, $seo),
         ];

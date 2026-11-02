@@ -1,32 +1,36 @@
-<article>
-  <h1><?= $this->e($post['title']) ?></h1>
-  <p><time datetime="<?= $this->e($post['published_at_utc']) ?>"><?= $this->e(substr((string) $post['published_at'], 0, 10)) ?></time><?php if (($post['author_name'] ?? '') !== ''): ?> by <?= $urls->author((string) $post['author']) !== null ? '<a href="' . $this->e($urls->author((string) $post['author'])) . '">' . $this->e($post['author_name']) . '</a>' : $this->e($post['author_name']) ?><?php endif; ?></p>
-  <div><?= $post['html'] ?></div>
+<div class="column">
+  <article>
+    <header class="page-head">
+      <h1><?= $this->e($post['title']) ?></h1>
+<?= $this->render('_byline', ['p' => $post, 'urls' => $urls]) ?>
+    </header>
+    <div class="entry-body"><?= $post['html'] ?></div>
 <?php if ($post['tags'] !== []): ?>
-  <p>Tags:
+    <p class="tags"><span class="tags-label">Tags</span>
 <?php foreach ($post['tags'] as $t): ?>
 <?php if ($urls->tag($t) !== null): ?>
-    <a href="<?= $this->e($urls->tag($t)) ?>"><?= $this->e($t) ?></a>
+      <a class="chip" href="<?= $this->e($urls->tag($t)) ?>"><?= $this->e($t) ?></a>
 <?php else: ?>
-    <?= $this->e($t) ?>
+      <span class="chip"><?= $this->e($t) ?></span>
 <?php endif; ?>
 <?php endforeach; ?>
-  </p>
+    </p>
 <?php endif; ?>
-</article>
+  </article>
 <?php if ($urls->members() !== null): ?>
-<section aria-labelledby="join-h">
-  <h2 id="join-h">Stay in the loop</h2>
+  <section class="join" aria-labelledby="join-h">
+    <h2 id="join-h">Stay in the Loop</h2>
 <?= $this->render('members/_form', ['source' => $path ?? '', 'urls' => $urls]) ?>
-</section>
+  </section>
 <?php endif; ?>
 <?php if ($post['related'] !== []): ?>
-<aside aria-label="Related posts">
-  <h2>Related Posts</h2>
-  <ul>
+  <aside class="related" aria-label="Related posts">
+    <h2>Related Posts</h2>
+    <ul>
 <?php foreach ($post['related'] as $r): ?>
-    <li><a href="<?= $this->e($urls->post($r['slug'])) ?>"><?= $this->e($r['title']) ?></a></li>
+      <li><a href="<?= $this->e($urls->post($r['slug'])) ?>"><?= $this->e($r['title']) ?></a></li>
 <?php endforeach; ?>
-  </ul>
-</aside>
+    </ul>
+  </aside>
 <?php endif; ?>
+</div>

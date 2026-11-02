@@ -1,0 +1,2 @@
+<?php /** @var array<string, mixed> $p */ ?>
+<p class="meta"><time datetime="<?= $this->e($p['published_at_utc']) ?>"><?= $this->e(substr((string) $p['published_at'], 0, 10)) ?></time><?php if (($p['author_name'] ?? '') !== ''): ?> by <?= $urls->author((string) $p['author']) !== null ? '<a href="' . $this->e($urls->author((string) $p['author'])) . '">' . $this->e($p['author_name']) . '</a>' : $this->e($p['author_name']) ?><?php endif; ?></p>

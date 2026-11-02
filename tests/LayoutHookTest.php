@@ -53,7 +53,7 @@ final class LayoutHookTest extends TestCase
             $body = $c->get($path)->body;
             self::assertStringContainsString('<body class="host">', $body, $path);
             self::assertStringContainsString("<title>$title</title>", $body, $path);
-            self::assertStringNotContainsString('<header>', $body, "$path: the package layout is not used");
+            self::assertStringNotContainsString('<header class="site-head">', $body, "$path: the package layout is not used");
             self::assertSame(1, substr_count($body, '<html'), $path);
         }
         $post = $c->get('/blog/alpha')->body;
@@ -63,7 +63,7 @@ final class LayoutHookTest extends TestCase
         self::assertStringContainsString('<a href="/docs">Docs</a>', $post);
         self::assertStringNotContainsString('<script src', $post, 'no script unless analytics is on');
         $last = $seen[0];
-        foreach (['title', 'head', 'body', 'nav', 'site', 'lang', 'path', 'beacon', 'urls'] as $key) {
+        foreach (['title', 'head', 'body', 'nav', 'site', 'lang', 'path', 'beacon', 'urls', 'stylesheet'] as $key) {
             self::assertArrayHasKey($key, $last);
         }
     }
@@ -71,7 +71,7 @@ final class LayoutHookTest extends TestCase
     public function testWithoutTheOptionTheDefaultLayoutIsUnchanged(): void
     {
         $body = $this->client([])->get('/blog/alpha')->body;
-        self::assertStringContainsString('<header>', $body);
+        self::assertStringContainsString('<header class="site-head">', $body);
         self::assertStringContainsString('<a href="/blog" aria-current="page">Blog</a>', $body);
     }
 

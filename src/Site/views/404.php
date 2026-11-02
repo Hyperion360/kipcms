@@ -1,4 +1,7 @@
-<h1>Page Not Found</h1>
+<div class="column">
+  <header class="page-head">
+    <h1>Page Not Found</h1>
+  </header>
 <?php
 $try = [];
 if ($urls->blog() !== null) {
@@ -8,4 +11,5 @@ if ($urls->search() !== null) {
     $try[] = '<a href="' . $this->e($urls->search()) . '">search</a>';
 }
 ?>
-<p>That page does not exist.<?= $try === [] ? '' : ' Try the ' . implode(' or ', $try) . '.' ?></p>
+  <p class="empty-state">That page does not exist.<?= $try === [] ? '' : ' Try the ' . implode(' or ', $try) . '.' ?></p>
+</div>

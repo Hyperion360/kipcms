@@ -29,7 +29,7 @@ final class PublicRenderTest extends TestCase
     {
         $r = $this->http->get('/');
         self::assertSame(200, $r->status);
-        self::assertSame(3, substr_count($r->body, '<article>'));
+        self::assertSame(3, substr_count($r->body, '<article class="post-item">'));
         self::assertLessThan(strpos($r->body, 'Alpha'), strpos($r->body, 'Gamma'));
         self::assertStringNotContainsString('Secret Draft', $r->body);
         self::assertStringNotContainsString('Coming Later', $r->body);
@@ -39,7 +39,7 @@ final class PublicRenderTest extends TestCase
     public function testLayoutHasLandmarksAndMarksTheCurrentNavItem(): void
     {
         $body = $this->http->get('/blog')->body;
-        foreach (['<header>', '<main', '<footer>', '<nav aria-label="Primary">', 'lang="en"'] as $needle) {
+        foreach (['<header class="site-head">', '<main', '<footer class="site-foot">', '<nav class="site-nav" aria-label="Primary">', 'lang="en"'] as $needle) {
             self::assertStringContainsString($needle, $body);
         }
         self::assertMatchesRegularExpression('#<a href="/blog" aria-current="page">Blog</a>#', $body);
@@ -55,7 +55,7 @@ final class PublicRenderTest extends TestCase
         self::assertStringContainsString('<article>', $r->body);
         self::assertStringContainsString('<h1>Alpha</h1>', $r->body);
         self::assertStringContainsString('<strong>world</strong>', $r->body);
-        self::assertStringContainsString('<aside aria-label="Related posts">', $r->body);
+        self::assertStringContainsString('<aside class="related" aria-label="Related posts">', $r->body);
         self::assertStringContainsString('href="/tag/seo"', $r->body);
         self::assertStringContainsString('<time datetime="2026-10-27T09:00:00Z">2026-10-27</time>', $r->body);
     }
@@ -91,11 +91,11 @@ final class PublicRenderTest extends TestCase
     {
         $tag = $this->http->get('/tag/seo');
         self::assertSame(200, $tag->status);
-        self::assertSame(2, substr_count($tag->body, '<article>'));
+        self::assertSame(2, substr_count($tag->body, '<article class="post-item">'));
         $author = $this->http->get('/author/danilo');
         self::assertSame(200, $author->status);
         self::assertStringContainsString('Writes things', $author->body);
-        self::assertSame(3, substr_count($author->body, '<article>'));
+        self::assertSame(3, substr_count($author->body, '<article class="post-item">'));
         self::assertSame(404, $this->http->get('/author/quiet')->status, 'no published posts: same 404 as an empty tag');
     }
 
@@ -103,9 +103,9 @@ final class PublicRenderTest extends TestCase
     {
         $r = $this->http->get('/docs/guide/config');
         self::assertSame(200, $r->status);
-        self::assertStringContainsString('<nav aria-label="Docs">', $r->body);
+        self::assertStringContainsString('<nav class="docs-nav" aria-label="Docs">', $r->body);
         self::assertStringContainsString('<a href="/docs/guide/config" aria-current="page">Configure</a>', $r->body);
-        self::assertStringContainsString('<article>', $r->body);
+        self::assertStringContainsString('<article class="docs-content">', $r->body);
         self::assertStringContainsString('rel="prev" href="/docs/guide/install"', $r->body);
         self::assertStringContainsString('rel="next" href="/docs/reference/cli"', $r->body);
         self::assertLessThan(strpos($r->body, 'Files Format'), strpos($r->body, '>CLI<'));

@@ -1,9 +1,11 @@
-<div class="docs">
+<div class="docs-layout">
 <?= $this->render('docs/_sidebar', ['sections' => $sections, 'current' => $current, 'urls' => $urls]) ?>
-  <article>
-    <h1><?= $this->e($doc['title']) ?></h1>
+  <article class="docs-content">
+    <header class="page-head">
+      <h1><?= $this->e($doc['title']) ?></h1>
+    </header>
 <?php if ($toc !== []): ?>
-    <nav aria-label="On this page">
+    <nav class="toc" aria-label="On this page">
       <ul>
 <?php foreach ($toc as $t): ?>
         <li<?= $t['level'] > 2 ? ' class="toc-sub"' : '' ?>><a href="#<?= $this->e($t['id']) ?>"><?= $this->e($t['text']) ?></a></li>
@@ -11,8 +13,8 @@
       </ul>
     </nav>
 <?php endif; ?>
-    <div><?= $doc['html'] ?></div>
-    <nav aria-label="Docs pages">
+    <div class="entry-body"><?= $doc['html'] ?></div>
+    <nav class="pager" aria-label="Docs pages">
 <?php if ($near['prev'] !== null): ?>
       <a rel="prev" href="<?= $this->e($near['prev']['href']) ?>">Previous: <?= $this->e($near['prev']['label']) ?></a>
 <?php endif; ?>

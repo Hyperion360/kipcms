@@ -32,7 +32,7 @@ final class Templates
      * set, otherwise by the package layout. The callable gets one array: title (the full title),
      * head (the SEO tags, ready to print), body (the page content, ready to print), nav (list of
      * label, href, current), site (the site name), lang, path (the request path), beacon (the
-     * analytics script tag or ''), and urls (the Urls map). It returns the whole document.
+     * analytics script tag or ''), urls (the Urls map), and stylesheet (the versioned address of the package stylesheet, or '' when it is off). It returns the whole document.
      *
      * @param array<string, mixed> $data
      */
@@ -49,6 +49,7 @@ final class Templates
             'path' => (string) ($data['path'] ?? ''),
             'beacon' => (string) ($data['beacon'] ?? ''),
             'urls' => $data['urls'] ?? null,
+            'stylesheet' => (string) ($data['stylesheet'] ?? ''),
         ];
         if ($this->layout !== null) {
             return ($this->layout)($page);
