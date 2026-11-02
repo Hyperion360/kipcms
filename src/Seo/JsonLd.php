@@ -67,11 +67,33 @@ final class JsonLd
         return '  <script type="application/ld+json">' . self::json($in) . "</script>\n";
     }
 
+    /**
+     * The path author pages hang off. `author_root` is "" when the site has no author pages.
+     *
+     * @param array<string, mixed> $in
+     */
+    private static function authorRoot(array $in): string
+    {
+        $root = $in['author_root'] ?? '/author';
+        return is_string($root) && $root !== '' ? $root : '/author';
+    }
+
+    /**
+     * The search page path for the site-search action; "" leaves the action out.
+     *
+     * @param array<string, mixed> $in
+     */
+    private static function searchPath(array $in): string
+    {
+        $p = $in['search_path'] ?? '/search';
+        return is_string($p) ? $p : '/search';
+    }
+
     /** @param array<string, mixed> $in */
     public static function authorId(array $in): string
     {
         $a = is_array($in['author'] ?? null) ? $in['author'] : [];
-        return self::str($in, 'base') . '/author/' . self::str($a, 'id') . '#person';
+        return self::str($in, 'base') . self::authorRoot($in) . '/' . self::str($a, 'id') . '#person';
     }
 
     /**
@@ -88,9 +110,9 @@ final class JsonLd
             'name' => self::str($in, 'site'),
             'description' => self::str($in, 'description'),
             'publisher' => ['@id' => self::publisherId($in)],
-            'potentialAction' => [
+            'potentialAction' => self::searchPath($in) === '' ? [] : [
                 '@type' => 'SearchAction',
-                'target' => ['@type' => 'EntryPoint', 'urlTemplate' => $base . '/search?q={search_term_string}'],
+                'target' => ['@type' => 'EntryPoint', 'urlTemplate' => $base . self::searchPath($in) . '?q={search_term_string}'],
                 'query-input' => 'required name=search_term_string',
             ],
         ]);
@@ -180,7 +202,7 @@ final class JsonLd
             '@type' => 'Person',
             '@id' => self::authorId($in),
             'name' => self::str($a, 'name'),
-            'url' => self::str($in, 'base') . '/author/' . self::str($a, 'id'),
+            'url' => ($in['author_root'] ?? '/author') === '' ? '' : self::str($in, 'base') . self::authorRoot($in) . '/' . self::str($a, 'id'),
             'description' => self::str($a, 'bio'),
             'sameAs' => array_values(array_unique($same)),
         ]);

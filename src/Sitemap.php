@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Kip\Cms;
 
 use Kip\Cms\Seo\Xml;
+use Kip\Cms\Site\Urls;
 
 /**
  * sitemap.xml from Query::sitemapRows(). Pure: rows in, XML out. Only
@@ -18,21 +19,22 @@ final class Sitemap
     /**
      * @param list<array<string, mixed>> $rows
      */
-    public static function xml(array $rows, string $baseUrl, string $timezone = 'UTC'): string
+    public static function xml(array $rows, string $baseUrl, string $timezone = 'UTC', ?Urls $urls = null): string
     {
+        $urls ??= new Urls();
         $base = rtrim($baseUrl, '/');
-        $urls = [];
+        $entries = [];
         $newest = '';
         foreach ($rows as $r) {
             $s = static fn(string $k): string => is_scalar($r[$k] ?? null) ? (string) $r[$k] : '';
             $path = match ($s('kind')) {
                 'content' => match ($s('a')) {
-                    'post' => '/blog/' . $s('b'),
-                    'docs' => '/docs/' . $s('c') . '/' . $s('b'),
-                    default => '/' . $s('b'),
+                    'post' => $urls->post($s('b')),
+                    'docs' => $urls->doc($s('c'), $s('b')),
+                    default => $urls->page($s('b')),
                 },
-                'tag' => '/tag/' . $s('a'),
-                'author' => '/author/' . $s('a'),
+                'tag' => $urls->tag($s('a')),
+                'author' => $urls->author($s('a')),
                 default => null,
             };
             if ($path === null) {
@@ -42,14 +44,15 @@ final class Sitemap
             $newest = max($newest, $pub);
             $mod = $s('lastmod') !== '' ? Iso8601::inZone($s('lastmod'), $timezone) : null;
             $mod ??= $pub !== '' ? Iso8601::inZone($pub, $timezone) : null;
-            $urls[$base . $path] = $mod;
+            $entries[$base . $path] = $mod;
         }
         $home = $newest !== '' ? Iso8601::inZone($newest, $timezone) : null;
-        $urls = [$base . '/' => $home] + $urls;
-        ksort($urls, SORT_STRING);
+        $homePath = $urls->home();
+        $entries = ($homePath === null ? [] : [$base . $homePath => $home]) + $entries;
+        ksort($entries, SORT_STRING);
 
         $out = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
-        foreach ($urls as $loc => $mod) {
+        foreach ($entries as $loc => $mod) {
             $out .= '  <url><loc>' . Xml::text($loc) . '</loc>' . ($mod !== null ? '<lastmod>' . Xml::text($mod) . '</lastmod>' : '') . "</url>\n";
         }
         return $out . "</urlset>\n";

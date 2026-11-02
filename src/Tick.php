@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Kip\Cms;
 
+use Kip\Cms\Site\Urls;
+
 /**
  * The CMS's clock. Runs from the CLI (`cms:tick`) or lazily from the front
  * controller, once per minute, and does three jobs:
@@ -43,10 +45,11 @@ final class Tick
         private readonly CachePurger $purger,
         private readonly Settings $settings,
         ?\Closure $clock = null,
+        ?Urls $urls = null,
     ) {
         $this->root = rtrim($contentDir, '/');
         $this->clock = $clock ?? static fn(): int => time();
-        $this->saver = new Admin\Saver($db, $indexer, $purger, new Revisions($db, $this->clock), $settings, $contentDir, $this->clock);
+        $this->saver = new Admin\Saver($db, $indexer, $purger, new Revisions($db, $this->clock), $settings, $contentDir, $this->clock, $urls);
     }
 
     /**
@@ -60,7 +63,8 @@ final class Tick
         $pdo = ContentDb::open(substr((string) $config['db']['dsn'], strlen('sqlite:')));
         ContentDb::migrate($pdo);
         $content = (string) $config['content_dir'];
-        return new self($pdo, new Indexer($pdo, $content, $clock), $content, CachePurger::fromConfig($config), new Settings($content), $clock);
+        $urls = Urls::fromConfig($config);
+        return new self($pdo, new Indexer($pdo, $content, $clock, null, $urls), $content, CachePurger::fromConfig($config), new Settings($content), $clock, $urls);
     }
 
     /** Runs at most once per wall-clock minute. A cheap read when nothing is due. */

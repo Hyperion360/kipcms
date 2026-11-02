@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Kip\Cms;
 
+use Kip\Cms\Site\Urls;
+
 /**
  * The nightly Search Console snapshot.
  *
@@ -21,6 +23,7 @@ final class Gsc
 
     /** @var \Closure(): int */
     private readonly \Closure $clock;
+    private readonly Urls $urls;
 
     /** @param (\Closure(): int)|null $clock unix seconds; injectable for tests */
     public function __construct(
@@ -28,8 +31,10 @@ final class Gsc
         private readonly GscSource $source,
         private readonly string $baseUrl = '',
         ?\Closure $clock = null,
+        ?Urls $urls = null,
     ) {
         $this->clock = $clock ?? static fn(): int => time();
+        $this->urls = $urls ?? new Urls();
     }
 
     /**
@@ -42,7 +47,7 @@ final class Gsc
         $g = is_array($config['gsc'] ?? null) ? $config['gsc'] : [];
         $source = new GscApiSource(new StreamGscTransport(), (string) ($g['credentials_file'] ?? ''), (string) ($g['site_url'] ?? ''));
         $settings = is_string($config['content_dir'] ?? null) ? (new Settings($config['content_dir']))->baseUrl() : '';
-        return new self($db, $source, $settings);
+        return new self($db, $source, $settings, null, Urls::fromConfig($config));
     }
 
     /**
@@ -71,7 +76,7 @@ final class Gsc
     /** @return array{watermark: string|null, error: array{at: string, date: string, message: string}|null, behind_days: int|null} */
     public function status(): array
     {
-        return (new Performance($this->db))->status($this->yesterday());
+        return (new Performance($this->db, $this->urls))->status($this->yesterday());
     }
 
     /** @return list<string> */

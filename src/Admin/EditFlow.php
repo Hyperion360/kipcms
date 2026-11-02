@@ -7,6 +7,7 @@ use Kip\Cms\Document;
 use Kip\Cms\FrontmatterException;
 use Kip\Cms\Iso8601;
 use Kip\Cms\Revisions;
+use Kip\Cms\Site\Urls;
 use Kip\Cms\ValidationReport;
 use Kip\Cms\Validator;
 use Kip\Database;
@@ -37,6 +38,7 @@ final class EditFlow
         private readonly Saver $saver,
         private readonly Validator $validator,
         private readonly Revisions $revisions,
+        private readonly Urls $urls,
     ) {
     }
 
@@ -259,6 +261,7 @@ final class EditFlow
             'doc' => $shown,
             'slug' => $slug,
             'live' => $this->liveUrl($type, $slug, $docs),
+            'slugExample' => $this->urls->post('your-slug') ?? '/your-slug',
             'status' => (string) ($onDisk->meta['status'] ?? 'draft'),
             'author' => is_string($author) ? $author : '',
             'authors' => $authors,
@@ -281,9 +284,9 @@ final class EditFlow
             return '';
         }
         return match ($type) {
-            'page' => "/$slug",
-            'docs' => is_string($docs['section'] ?? null) && $docs['section'] !== '' ? "/docs/{$docs['section']}/$slug" : '',
-            default => "/blog/$slug",
+            'page' => $this->urls->page($slug) ?? '',
+            'docs' => is_string($docs['section'] ?? null) && $docs['section'] !== '' ? $this->urls->doc($docs['section'], $slug) ?? '' : '',
+            default => $this->urls->post($slug) ?? '',
         };
     }
 }

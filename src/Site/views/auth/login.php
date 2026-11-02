@@ -21,7 +21,7 @@
   <main>
     <h1>Log in</h1>
     <?php if ($error !== null): ?><p class="alert" role="alert"><?= $this->e($error) ?></p><?php endif; ?>
-    <form method="post" action="/auth/attempt">
+    <form method="post" action="<?= $this->e($urls->attempt()) ?>">
       <input type="hidden" name="_token" value="">
       <label>Email <input type="email" name="email" required autocomplete="email" value="<?= $this->e($email) ?>"></label>
       <label>Password <input type="password" name="password" required autocomplete="current-password"></label>

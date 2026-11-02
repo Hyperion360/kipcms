@@ -11,6 +11,7 @@ use Kip\Cms\Export\Destination;
 use Kip\Cms\Export\Fallbacks;
 use Kip\Cms\Export\File;
 use Kip\Cms\Export\Page;
+use Kip\Cms\Site\Urls;
 use Kip\Http\Request;
 use Kip\Session;
 
@@ -33,12 +34,12 @@ final class Exporter
 
     /** Files the exporter generates itself rather than rendering through the kernel. */
     private const GENERATED = ['search-index.json', '_redirects', '_headers'];
-    private const ORIGIN_ACTIONS = ['/members/join', '/search', '/docs/search'];
     private const TEXT_LIMIT = 1000;
 
     /** @var \Closure(string, array<string, string>): array{status: int, body: string} */
     private readonly \Closure $render;
     private readonly string $origin;
+    private readonly Urls $urls;
     /** @var list<string> */
     private array $warnings = [];
 
@@ -48,7 +49,8 @@ final class Exporter
      * @param string $assetsDir a public directory whose files ship beside the pages; '' ships none
      * @param bool $aliasPages write a meta-refresh page for each redirect, for hosts that ignore _redirects
      * @param bool $clientSearch add the opt-in search script to the static search page
-     * @param string $membersAction the path the members form posts to on the origin (the cross-site route when the owner enabled it)
+     * @param string $membersAction the path the members form posts to on the origin (the cross-site route when the owner enabled it); '' means the members route of $urls
+     * @param Urls|null $urls where the site's surfaces are mounted; null means the defaults
      */
     public function __construct(
         private readonly \PDO $db,
@@ -58,8 +60,10 @@ final class Exporter
         private readonly string $assetsDir = '',
         private readonly bool $aliasPages = false,
         private readonly bool $clientSearch = false,
-        private readonly string $membersAction = '/members/join',
+        private readonly string $membersAction = '',
+        ?Urls $urls = null,
     ) {
+        $this->urls = $urls ?? new Urls();
         $this->render = $render;
         $origin = rtrim($origin, '/');
         if ($origin !== '' && preg_match('#^https?://[^/\s]+$#D', $origin) !== 1) {
@@ -71,6 +75,8 @@ final class Exporter
     /** An exporter wired to a booted app: its index, its redirects and its kernel. */
     public static function fromApp(App $app, string $origin = '', string $assetsDir = '', bool $aliasPages = false, bool $clientSearch = false): self
     {
+        $urls = $app->container->make(Urls::class);
+        $cross = $app->config('members_cross_site', false) === true;
         return new self(
             $app->container->make(\PDO::class),
             $app->container->make(Redirects::class),
@@ -79,7 +85,8 @@ final class Exporter
             $assetsDir,
             $aliasPages,
             $clientSearch,
-            $app->config('members_cross_site', false) === true ? '/members/join-from-static' : '/members/join',
+            $cross ? $urls->membersFromStatic() ?? '' : '',
+            $urls,
         );
     }
 
@@ -130,34 +137,55 @@ final class Exporter
                 $pages[] = new Page(Pagination::url($path, $n), self::FORMAT_HTML);
             }
         };
+        $u = $this->urls;
         $posts = (int) $this->scalar("SELECT COUNT(*) FROM content_index WHERE type = 'post' AND status = 'published'");
-        $listing('/', $posts);
-        $listing('/blog', $posts);
+        if ($u->home() !== null) {
+            $listing($u->home(), $posts);
+        }
+        if ($u->blog() !== null && $u->blog() !== $u->home()) {
+            $listing($u->blog(), $posts);
+        }
         foreach ($this->rows("SELECT slug FROM content_index WHERE type = 'post' AND status = 'published' ORDER BY slug") as $r) {
-            $pages[] = new Page('/blog/' . $r['slug'], self::FORMAT_HTML);
+            $path = $u->post((string) $r['slug']);
+            if ($path !== null) {
+                $pages[] = new Page($path, self::FORMAT_HTML);
+            }
         }
         foreach ($this->rows("SELECT slug FROM content_index WHERE type = 'page' AND status = 'published' ORDER BY slug") as $r) {
-            $pages[] = new Page('/' . $r['slug'], self::FORMAT_HTML);
+            $path = $u->page((string) $r['slug']);
+            if ($path !== null) {
+                $pages[] = new Page($path, self::FORMAT_HTML);
+            }
         }
-        $pages[] = new Page('/docs', self::FORMAT_HTML);
-        foreach ($this->rows("SELECT docs_section, slug FROM content_index WHERE type = 'docs' AND status = 'published' ORDER BY docs_section, slug") as $r) {
-            $pages[] = new Page('/docs/' . $r['docs_section'] . '/' . $r['slug'], self::FORMAT_HTML);
+        if ($u->docs() !== null) {
+            $pages[] = new Page($u->docs(), self::FORMAT_HTML);
+            foreach ($this->rows("SELECT docs_section, slug FROM content_index WHERE type = 'docs' AND status = 'published' ORDER BY docs_section, slug") as $r) {
+                $pages[] = new Page((string) $u->doc((string) $r['docs_section'], (string) $r['slug']), self::FORMAT_HTML);
+            }
+            $pages[] = new Page((string) $u->docsSearch(), self::FORMAT_HTML);
         }
-        $pages[] = new Page('/docs/search', self::FORMAT_HTML);
-        $pages[] = new Page('/search', self::FORMAT_HTML);
-        $tags = $this->rows("SELECT t.tag, COUNT(*) AS n FROM content_tags t CROSS JOIN content_index ci ON ci.path = t.path
-                              WHERE ci.type = 'post' AND ci.status = 'published' GROUP BY t.tag ORDER BY t.tag");
-        foreach ($tags as $r) {
-            $listing('/tag/' . $r['tag'], (int) $r['n']);
+        if ($u->search() !== null) {
+            $pages[] = new Page($u->search(), self::FORMAT_HTML);
+        }
+        if ($u->tag('x') !== null) {
+            $tags = $this->rows("SELECT t.tag, COUNT(*) AS n FROM content_tags t CROSS JOIN content_index ci ON ci.path = t.path
+                                  WHERE ci.type = 'post' AND ci.status = 'published' GROUP BY t.tag ORDER BY t.tag");
+            foreach ($tags as $r) {
+                $listing((string) $u->tag((string) $r['tag']), (int) $r['n']);
+            }
         }
         // An author with no published post has nothing to list, so no page is exported for them.
-        $authors = $this->rows("SELECT a.id, COUNT(*) AS n FROM authors a JOIN content_index c ON c.author = a.id
-                                 WHERE c.type = 'post' AND c.status = 'published' GROUP BY a.id ORDER BY a.id");
-        foreach ($authors as $r) {
-            $listing('/author/' . $r['id'], (int) $r['n']);
+        if ($u->author('x') !== null) {
+            $authors = $this->rows("SELECT a.id, COUNT(*) AS n FROM authors a JOIN content_index c ON c.author = a.id
+                                     WHERE c.type = 'post' AND c.status = 'published' GROUP BY a.id ORDER BY a.id");
+            foreach ($authors as $r) {
+                $listing((string) $u->author((string) $r['id']), (int) $r['n']);
+            }
         }
-        foreach (['/sitemap.xml', '/rss.xml', '/robots.txt'] as $fixed) {
-            $pages[] = new Page($fixed, self::FORMAT_FILE);
+        foreach ([$u->sitemap(), $u->feed(), $u->robots()] as $fixed) {
+            if ($fixed !== null) {
+                $pages[] = new Page($fixed, self::FORMAT_FILE);
+            }
         }
         $pages[] = new Page('/404', self::FORMAT_STATUS, [], 404, $this->missingPath());
         $this->assertNoDuplicates($pages);
@@ -211,7 +239,7 @@ final class Exporter
             }
             $t = self::targetPath($p);
             $body = $p->format === self::FORMAT_HTML ? $this->pointFormsAtOrigin($r['body']) : $r['body'];
-            if ($this->clientSearch && $p->urlPath === '/search') {
+            if ($this->clientSearch && $p->urlPath === $this->urls->search()) {
                 $body = $this->withSearchBlock($body);
             }
             $files[$t] = new File($t, Delivery::contentType($t), Delivery::cacheControl($t), $body);
@@ -397,7 +425,7 @@ final class Exporter
         $docs = [];
         foreach ($rows as $r) {
             // The index is disposable data: a URL that is not a plain site path never reaches the search file.
-            $url = Redirects::normalize(Redirects::urlFor((string) $r['type'], (string) $r['slug'], (string) $r['docs_section']));
+            $url = Redirects::normalize(Redirects::urlFor((string) $r['type'], (string) $r['slug'], (string) $r['docs_section'], $this->urls));
             if ($url === null) {
                 continue;
             }
@@ -444,12 +472,18 @@ final class Exporter
             return $html;
         }
         $pairs = [];
-        foreach (self::ORIGIN_ACTIONS as $a) {
-            if ($a === '/search' && $this->clientSearch) {
-                continue; // the static search page answers ?q= itself, so its form stays on this host
-            }
-            $to = $a === '/members/join' ? $this->membersAction : $a;
-            $pairs['action="' . $a . '"'] = 'action="' . $this->origin . $to . '"';
+        $members = $this->urls->members();
+        $search = $this->urls->search();
+        $membersTo = $this->membersAction !== '' ? $this->membersAction : $members;
+        if ($members !== null && $membersTo !== null) {
+            $pairs['action="' . $members . '"'] = 'action="' . $this->origin . $membersTo . '"';
+        }
+        // The static search page answers ?q= itself under client search, so its form stays on this host.
+        if ($search !== null && !$this->clientSearch) {
+            $pairs['action="' . $search . '"'] = 'action="' . $this->origin . $search . '"';
+        }
+        if ($this->urls->docsSearch() !== null) {
+            $pairs['action="' . $this->urls->docsSearch() . '"'] = 'action="' . $this->origin . $this->urls->docsSearch() . '"';
         }
         return strtr($html, $pairs);
     }

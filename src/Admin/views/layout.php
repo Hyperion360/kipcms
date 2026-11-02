@@ -92,11 +92,11 @@ tbody tr:last-child td{border-bottom:0}
       <?= $link('performance', '/admin/cms/performance', 'Performance') ?>
       <?= $link('members', '/admin/cms/members', 'Members') ?>
       <?= $link('settings', '/admin/cms/settings', 'Settings') ?>
-      <a class="kip-nav-link" href="/" target="_blank" rel="noopener">View site</a>
+      <a class="kip-nav-link" href="<?= $this->e($siteHome) ?>" target="_blank" rel="noopener">View site</a>
     </div>
     <div class="kip-who">
       <span>Signed in as <strong><?= $this->e($who) ?></strong></span>
-      <form method="post" action="/auth/logout">
+      <form method="post" action="<?= $this->e($logoutUrl) ?>">
         <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
         <button class="kip-btn kip-btn-quiet" type="submit">Log out</button>
       </form>

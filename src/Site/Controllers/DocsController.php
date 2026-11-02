@@ -12,6 +12,7 @@ use Kip\Cms\Query;
 use Kip\Http\Request;
 use Kip\Http\Response;
 use Kip\Cms\Site\Templates;
+use Kip\Cms\Site\Urls;
 
 final class DocsController
 {
@@ -22,6 +23,7 @@ final class DocsController
         private readonly Head $head,
         private readonly NotFound $notFound,
         private readonly Request $request,
+        private readonly Urls $urls,
     ) {
     }
 
@@ -45,7 +47,7 @@ final class DocsController
             'doc' => $row,
             'toc' => count($built['toc']) >= 2 ? $built['toc'] : [],
             'sections' => DocsNav::sections($row['sidebar']),
-            'near' => DocsNav::neighbors($row['sidebar'], $section, $slug, $docs),
+            'near' => DocsNav::neighbors($row['sidebar'], $section, $slug, $docs, $this->urls),
             'current' => [$section, $slug],
         ], $this->head->docs($row))));
     }

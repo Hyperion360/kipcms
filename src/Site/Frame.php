@@ -12,15 +12,7 @@ use Kip\Http\Response;
 /** Layout data shared by every public page. */
 final class Frame
 {
-    /** @var list<array{label: string, href: string}> */
-    private const NAV = [
-        ['label' => 'Home', 'href' => '/'],
-        ['label' => 'Blog', 'href' => '/blog'],
-        ['label' => 'Docs', 'href' => '/docs'],
-        ['label' => 'Search', 'href' => '/search'],
-    ];
-
-    public function __construct(private readonly Settings $settings, private readonly Request $request, private readonly Head $head)
+    public function __construct(private readonly Settings $settings, private readonly Request $request, private readonly Head $head, private readonly Urls $urls)
     {
     }
 
@@ -36,7 +28,8 @@ final class Frame
             'title' => $title === '' ? $site : $title . ' | ' . $site,
             'site' => $site,
             'head' => $seo === null ? $this->head->notFound() : $this->head->block($seo),
-            'nav' => self::NAV,
+            'nav' => $this->urls->nav(),
+            'urls' => $this->urls,
             'path' => $this->request->path,
             'beacon' => $this->beacon($title === '' ? $site : $title, $extra, $seo),
         ];
@@ -52,7 +45,8 @@ final class Frame
      */
     private function beacon(string $title, array $extra, ?array $seo): string
     {
-        if ($seo === null || ($seo['kind'] ?? 'none') === 'none' || !$this->settings->analytics()) {
+        $events = $this->urls->events();
+        if ($seo === null || ($seo['kind'] ?? 'none') === 'none' || !$this->settings->analytics() || $events === null) {
             return '';
         }
         $kind = '';
@@ -64,7 +58,7 @@ final class Frame
                 break;
             }
         }
-        return Analytics::snippet(Analytics::pageContext($row, $this->request->path, $this->settings->baseUrl(), $title, $kind));
+        return Analytics::snippet(Analytics::pageContext($row, $this->request->path, $this->settings->baseUrl(), $title, $kind), $events);
     }
 
     /**

@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Kip\Cms;
 
+use Kip\Cms\Site\Urls;
+
 /**
  * The numbers behind the admin Content Performance panel: for each published page the Search
  * Console data knows about, clicks in the latest 28 days against the 28 days before, joined to
@@ -17,10 +19,11 @@ final class Performance
     public const LIMIT = 25;
 
     /** The public URL path of an index row, the same shape the sitemap and Search Console use. */
-    private const URL = "CASE ci.type WHEN 'post' THEN '/blog/' || ci.slug WHEN 'page' THEN '/' || ci.slug WHEN 'docs' THEN '/docs/' || ci.docs_section || '/' || ci.slug END";
+    private readonly string $url;
 
-    public function __construct(private readonly \PDO $db)
+    public function __construct(private readonly \PDO $db, ?Urls $urls = null)
     {
+        $this->url = ($urls ?? new Urls())->sqlPath();
     }
 
     /**
@@ -58,13 +61,13 @@ final class Performance
                   WHERE snapshot_date > date(:anchor, '-" . (2 * $w) . " days') AND snapshot_date <= :anchor
                   GROUP BY path
                 )
-                SELECT ci.title, ci.path AS file, " . self::URL . " AS url,
+                SELECT ci.title, ci.path AS file, " . $this->url . " AS url,
                   json_extract(ci.meta, '$.content_creation_method') AS method,
                   json_extract(ci.meta, '$.series') AS series,
                   agg.clicks_now, agg.clicks_before, agg.clicks_now - agg.clicks_before AS delta,
                   agg.impressions_now,
                   CASE WHEN agg.impressions_now > 0 THEN agg.pos_weight / agg.impressions_now ELSE NULL END AS position
-                FROM agg JOIN content_index ci ON " . self::URL . " = agg.path
+                FROM agg JOIN content_index ci ON " . $this->url . " = agg.path
                 WHERE ci.status = 'published'$where";
         $base = [':anchor' => $anchor] + $args;
         return [
@@ -101,7 +104,7 @@ final class Performance
         foreach ($st->fetchAll() as $row) {
             $byTerm[(string) $row['q']] = $row;
         }
-        $pages = $this->db->query("SELECT ci.title, " . self::URL . " AS url, json_extract(ci.meta, '\$.search_term_targets') AS targets
+        $pages = $this->db->query("SELECT ci.title, " . $this->url . " AS url, json_extract(ci.meta, '\$.search_term_targets') AS targets
                                      FROM content_index ci
                                     WHERE ci.status = 'published' AND json_type(ci.meta, '\$.search_term_targets') = 'array' ORDER BY ci.path")->fetchAll();
         $out = [];

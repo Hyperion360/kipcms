@@ -1,6 +1,6 @@
 <?php $this->layout('layout'); ?>
 <div class="docs">
-<?= $this->render('docs/_sidebar', ['sections' => $sections, 'current' => $current]) ?>
+<?= $this->render('docs/_sidebar', ['sections' => $sections, 'current' => $current, 'urls' => $urls]) ?>
   <article>
     <h1><?= $this->e($doc['title']) ?></h1>
 <?php if ($toc !== []): ?>

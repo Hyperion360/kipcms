@@ -4,11 +4,7 @@
 <?php else: ?>
 <ol>
 <?php foreach ($results as $r):
-    $href = match ($r['type']) {
-        'post' => '/blog/' . $r['slug'],
-        'docs' => '/docs/' . $r['docs_section'] . '/' . $r['slug'],
-        default => '/' . $r['slug'],
-    }; ?>
+    $href = \Kip\Cms\Redirects::urlFor((string) $r['type'], (string) $r['slug'], (string) ($r['docs_section'] ?? ''), $urls); ?>
   <li>
     <a href="<?= $this->e($href) ?>"><?= $this->e($r['title']) ?></a>
     <p><?= \Kip\Cms\Search::mark((string) $r['snippet']) ?></p>

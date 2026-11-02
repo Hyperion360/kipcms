@@ -10,6 +10,7 @@ use Kip\Cms\Query;
 use Kip\Http\Request;
 use Kip\Http\Response;
 use Kip\Cms\Site\Templates;
+use Kip\Cms\Site\Urls;
 
 final class BlogController
 {
@@ -20,27 +21,32 @@ final class BlogController
         private readonly Head $head,
         private readonly NotFound $notFound,
         private readonly Request $request,
+        private readonly Urls $urls,
     ) {
     }
 
     public function home(): Response
     {
-        return Frame::legacyPage($this->request, '/') ?? $this->feed('/', 1);
+        $base = (string) $this->urls->home();
+        return Frame::legacyPage($this->request, $base) ?? $this->feed($base, 1);
     }
 
     public function homePage(string $n): Response
     {
-        return $this->numbered('/', $n, fn(int $page): Response => $this->feed('/', $page));
+        $base = (string) $this->urls->home();
+        return $this->numbered($base, $n, fn(int $page): Response => $this->feed($base, $page));
     }
 
     public function blog(): Response
     {
-        return Frame::legacyPage($this->request, '/blog') ?? $this->feed('/blog', 1);
+        $base = (string) $this->urls->blog();
+        return Frame::legacyPage($this->request, $base) ?? $this->feed($base, 1);
     }
 
     public function blogPage(string $n): Response
     {
-        return $this->numbered('/blog', $n, fn(int $page): Response => $this->feed('/blog', $page));
+        $base = (string) $this->urls->blog();
+        return $this->numbered($base, $n, fn(int $page): Response => $this->feed($base, $page));
     }
 
     private function feed(string $base, int $page): Response
@@ -80,12 +86,12 @@ final class BlogController
 
     public function tag(string $tag): Response
     {
-        return Frame::legacyPage($this->request, "/tag/$tag") ?? $this->tagList($tag, 1);
+        return Frame::legacyPage($this->request, (string) $this->urls->tag($tag)) ?? $this->tagList($tag, 1);
     }
 
     public function tagPage(string $tag, string $n): Response
     {
-        return $this->numbered("/tag/$tag", $n, fn(int $page): Response => $this->tagList($tag, $page));
+        return $this->numbered((string) $this->urls->tag($tag), $n, fn(int $page): Response => $this->tagList($tag, $page));
     }
 
     private function tagList(string $tag, int $page): Response
@@ -95,18 +101,18 @@ final class BlogController
             return $this->notFound->respond();
         }
         return new Response($this->view->render('blog/index', $this->frame->with("Tag: $tag" . self::pageSuffix($page), [
-            'heading' => "Posts Tagged $tag", 'posts' => $feed['posts'], 'hasNext' => $feed['hasNext'], 'page' => $page, 'base' => "/tag/$tag",
+            'heading' => "Posts Tagged $tag", 'posts' => $feed['posts'], 'hasNext' => $feed['hasNext'], 'page' => $page, 'base' => (string) $this->urls->tag($tag),
         ], $this->head->tag($tag, $page))));
     }
 
     public function author(string $id): Response
     {
-        return Frame::legacyPage($this->request, "/author/$id") ?? $this->authorList($id, 1);
+        return Frame::legacyPage($this->request, (string) $this->urls->author($id)) ?? $this->authorList($id, 1);
     }
 
     public function authorPage(string $id, string $n): Response
     {
-        return $this->numbered("/author/$id", $n, fn(int $page): Response => $this->authorList($id, $page));
+        return $this->numbered((string) $this->urls->author($id), $n, fn(int $page): Response => $this->authorList($id, $page));
     }
 
     private function authorList(string $id, int $page): Response
@@ -116,7 +122,7 @@ final class BlogController
             return $this->notFound->respond();
         }
         return new Response($this->view->render('blog/author', $this->frame->with((string) $author['name'] . self::pageSuffix($page), [
-            'author' => $author, 'page' => $page, 'base' => "/author/$id",
+            'author' => $author, 'page' => $page, 'base' => (string) $this->urls->author($id),
         ], $this->head->author($author, $page))));
     }
 }

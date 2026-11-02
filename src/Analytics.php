@@ -88,11 +88,12 @@ final class Analytics
      * and quotes are all \u-escaped, so no title or tag can close the tag or break the string.
      *
      * @param array<string, mixed> $context
+     * @param string $endpoint where the script posts its events (the events route of the mounted site)
      */
-    public static function snippet(array $context): string
+    public static function snippet(array $context, string $endpoint = self::ENDPOINT): string
     {
         $json = json_encode($context, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
-        $url = json_encode(self::ENDPOINT, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $url = json_encode($endpoint, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         return "  <script>\n" . strtr(self::SCRIPT, ['__CONTEXT__' => $json, '__URL__' => $url]) . "  </script>\n";
     }
 

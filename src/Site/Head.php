@@ -21,17 +21,17 @@ use Kip\Http\Request;
  */
 final class Head
 {
-    public function __construct(private readonly Settings $settings, private readonly Request $request)
+    public function __construct(private readonly Settings $settings, private readonly Request $request, private readonly Urls $urls)
     {
     }
 
     /** @return array<string, mixed> */
-    public function home(int $page, string $base = '/'): array
+    public function home(int $page, ?string $base = null): array
     {
-        $isHome = $base === '/';
+        $isHome = ($base ?? $this->urls->home()) === $this->urls->home();
         return $this->paged([
             'kind' => $isHome ? 'home' : 'collection', 'title' => $isHome ? $this->settings->name() : 'Blog',
-            'crumbs' => $isHome ? [] : [['Home', '/'], ['Blog', '/blog']],
+            'crumbs' => $isHome ? [] : $this->crumbs(['Home', $this->urls->home()], ['Blog', $this->urls->blog()]),
         ], $page, $isHome ? 'Latest Posts' : null);
     }
 
@@ -45,7 +45,7 @@ final class Head
             'name' => self::s($row, 'author_name'), 'bio' => self::s($row, 'author_bio'), 'url' => self::s($row, 'author_url'),
             'meta' => $row['author_meta'] ?? null,
         ];
-        return $this->article('post', $row, [['Home', '/'], ['Blog', '/blog']]) + [
+        return $this->article('post', $row, $this->crumbs(['Home', $this->urls->home()], ['Blog', $this->urls->blog()])) + [
             'author' => $this->person(self::s($row, 'author'), $author),
         ];
     }
@@ -56,7 +56,7 @@ final class Head
      */
     public function page(array $row): array
     {
-        $d = $this->article('page', $row, [['Home', '/']]);
+        $d = $this->article('page', $row, $this->crumbs(['Home', $this->urls->home()]));
         $d['type'] = 'website';
         return $d;
     }
@@ -67,19 +67,19 @@ final class Head
      */
     public function docs(array $row): array
     {
-        return $this->article('docs', $row, [['Home', '/'], ['Docs', '/docs'], [self::s($row, 'docs_section'), '/docs']]);
+        return $this->article('docs', $row, $this->crumbs(['Home', $this->urls->home()], ['Docs', $this->urls->docs()], [self::s($row, 'docs_section'), $this->urls->docs()]));
     }
 
     /** @return array<string, mixed> */
     public function docsIndex(): array
     {
-        return ['kind' => 'collection', 'title' => 'Docs', 'crumbs' => [['Home', '/'], ['Docs', '/docs']]];
+        return ['kind' => 'collection', 'title' => 'Docs', 'crumbs' => $this->crumbs(['Home', $this->urls->home()], ['Docs', $this->urls->docs()])];
     }
 
     /** @return array<string, mixed> */
     public function tag(string $tag, int $page): array
     {
-        return $this->paged(['kind' => 'collection', 'title' => "Tag: $tag", 'crumbs' => [['Home', '/'], ['Blog', '/blog'], ["Tag: $tag", "/tag/$tag"]]], $page);
+        return $this->paged(['kind' => 'collection', 'title' => "Tag: $tag", 'crumbs' => $this->crumbs(['Home', $this->urls->home()], ['Blog', $this->urls->blog()], ["Tag: $tag", $this->urls->tag($tag)])], $page);
     }
 
     /**
@@ -111,10 +111,27 @@ final class Head
         return $d;
     }
 
+    /**
+     * Breadcrumb pairs, leaving out any ancestor whose surface is not mounted.
+     *
+     * @param array{0: string, 1: string|null} ...$pairs
+     * @return list<array{0: string, 1: string}>
+     */
+    private function crumbs(array ...$pairs): array
+    {
+        $out = [];
+        foreach ($pairs as [$name, $path]) {
+            if ($path !== null) {
+                $out[] = [$name, $path];
+            }
+        }
+        return $out;
+    }
+
     /** @return array<string, mixed> */
     public function search(string $title): array
     {
-        return ['kind' => 'search', 'title' => $title, 'noindex' => true, 'crumbs' => [['Home', '/'], [$title, $this->request->path]]];
+        return ['kind' => 'search', 'title' => $title, 'noindex' => true, 'crumbs' => $this->crumbs(['Home', $this->urls->home()], [$title, $this->request->path])];
     }
 
     /** Error pages: never indexed, no canonical, no structured data. */
@@ -168,6 +185,7 @@ final class Head
             'published' => $published, 'modified' => $modified, 'image' => $image,
             'schema_type' => is_string($d['schema_type'] ?? null) ? $d['schema_type'] : '',
             'author' => is_array($d['author'] ?? null) ? $d['author'] : [], 'crumbs' => $crumbs,
+            'author_root' => $this->urls->authorRoot() ?? '', 'search_path' => $this->urls->search() ?? '',
         ]);
     }
 

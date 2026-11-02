@@ -10,6 +10,7 @@ use Kip\Cms\RedirectException;
 use Kip\Cms\Redirects;
 use Kip\Cms\Revisions;
 use Kip\Cms\Settings;
+use Kip\Cms\Site\Urls;
 use Kip\Cms\Validator;
 
 /**
@@ -42,6 +43,7 @@ final class Saver
     /** @var \Closure(): int */
     private readonly \Closure $clock;
     private readonly Redirects $redirects;
+    private readonly Urls $urls;
 
     /** @param (\Closure(): int)|null $clock unix seconds; injectable for tests */
     public function __construct(
@@ -52,7 +54,9 @@ final class Saver
         private readonly Settings $settings,
         string $contentDir,
         ?\Closure $clock = null,
+        ?Urls $urls = null,
     ) {
+        $this->urls = $urls ?? new Urls();
         $this->root = rtrim($contentDir, '/');
         $this->clock = $clock ?? static fn(): int => time();
         $this->redirects = new Redirects($db, $purger, $this->clock);
@@ -193,8 +197,8 @@ final class Saver
         } catch (\Kip\Cms\FrontmatterException) {
             return $doc;
         }
-        $from = self::publicUrl($old);
-        $to = self::publicUrl($doc);
+        $from = $this->publicUrl($old);
+        $to = $this->publicUrl($doc);
         if (($old->meta['status'] ?? 'draft') === 'draft' || $from === null || $to === null || $from === $to) {
             return $doc;
         }
@@ -208,13 +212,13 @@ final class Saver
     }
 
     /** Where the router serves this document, the way the indexer would file it; null without a slug. */
-    private static function publicUrl(Document $d): ?string
+    private function publicUrl(Document $d): ?string
     {
         $slug = $d->slug();
         $type = $d->meta['type'] ?? 'post';
         $docs = is_array($d->meta['docs'] ?? null) ? $d->meta['docs'] : [];
         $section = is_string($docs['section'] ?? null) ? $docs['section'] : '';
-        return $slug === '' || !is_string($type) ? null : Redirects::urlFor($type, $slug, $section);
+        return $slug === '' || !is_string($type) ? null : Redirects::urlFor($type, $slug, $section, $this->urls);
     }
 
     /**

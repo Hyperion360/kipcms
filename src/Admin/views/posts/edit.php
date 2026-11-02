@@ -37,7 +37,7 @@ $publishedAt = is_string($meta['published_at'] ?? null) ? $meta['published_at'] 
   </label>
   <label class="kip-field">Slug
     <input type="text" name="slug" value="<?= $this->e($slug) ?>">
-    <span class="kip-hint">The address: <?= $this->e($live !== '' ? $live : '/blog/your-slug') ?>. It follows the title until you edit it by hand.</span>
+    <span class="kip-hint">The address: <?= $this->e($live !== '' ? $live : $slugExample) ?>. It follows the title until you edit it by hand.</span>
   </label>
   <label class="kip-field">Summary
     <input type="text" name="summary" value="<?= $this->e($meta['summary'] ?? '') ?>">

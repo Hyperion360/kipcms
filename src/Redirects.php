@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Kip\Cms;
 
+use Kip\Cms\Site\Urls;
+
 /**
  * Persistent redirects: an old path that now answers with a 301 (or 302) to a new one.
  *
@@ -42,13 +44,17 @@ final class Redirects
         $this->clock = $clock ?? static fn(): int => time();
     }
 
-    /** The public URL of a piece of content, as the router serves it. */
-    public static function urlFor(string $type, string $slug, string $docsSection = ''): string
+    /**
+     * The public URL of a piece of content, as the router serves it. Content whose surface is not
+     * mounted still gets its default spelling, so a stored redirect never points at nothing new.
+     */
+    public static function urlFor(string $type, string $slug, string $docsSection = '', ?Urls $urls = null): string
     {
+        $urls ??= new Urls();
         return match ($type) {
-            'docs' => '/docs/' . $docsSection . '/' . $slug,
-            'page' => '/' . $slug,
-            default => '/blog/' . $slug,
+            'docs' => $urls->doc($docsSection, $slug) ?? '/docs/' . $docsSection . '/' . $slug,
+            'page' => $urls->page($slug) ?? '/' . $slug,
+            default => $urls->post($slug) ?? '/blog/' . $slug,
         };
     }
 

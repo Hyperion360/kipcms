@@ -35,11 +35,15 @@ use Kip\Cms\Validator;
 final class Site
 {
     /**
-     * @param array<string, mixed> $options
+     * @param array<string, mixed> $options prefix, routes (see Urls), views (override template directory), not_found (false leaves the app's own notFound handler alone)
      */
     public static function mount(App $app, array $options = []): void
     {
         $config = self::config($app);
+        $cms = $app->config('cms');
+        $options += is_array($cms) ? $cms : [];
+        $urls = new Urls($options);
+        $app->container->instance(Urls::class, $urls);
         $dataDir = (string) ($config['data_dir'] ?? '');
         if ($dataDir !== '' && !is_dir($dataDir)) {
             mkdir($dataDir, 0775, true);
@@ -71,7 +75,7 @@ final class Site
         $caps = is_array($config['caps'] ?? null) ? $config['caps'] : [];
         $app->container->instance(Analytics::class, new Analytics($pdo, null, (int) ($caps['events_per_day'] ?? Analytics::DEFAULT_DAILY_CAP)));
         $app->container->instance(Members::class, new Members($pdo, null, (int) ($caps['members_per_day'] ?? Members::DEFAULT_DAILY_CAP)));
-        $app->container->instance(Performance::class, new Performance($pdo));
+        $app->container->instance(Performance::class, new Performance($pdo, $urls));
         $redirects = new Redirects($pdo, $purger);
         $app->container->instance(Redirects::class, $redirects);
         // Paths the router never matches (/old.html, /About) get their redirect lookup here; a miss stays the plain 404.
@@ -83,42 +87,75 @@ final class Site
             return $scope->make(NotFound::class)->respond();
         });
         $app->container->instance(MissPage::class, $miss);
-        $app->notFound(static fn(\Kip\Http\Request $r): \Kip\Http\Response => $redirects->response($r) ?? $miss->respond($r));
-        $app->container->instance(Saver::class, new Saver($pdo, new Indexer($pdo, $content), $purger, $revisions, $settings, $content));
+        if (($options['not_found'] ?? true) !== false) {
+            $app->notFound(static fn(\Kip\Http\Request $r): \Kip\Http\Response => $redirects->response($r) ?? $miss->respond($r));
+        }
+        $app->container->instance(Saver::class, new Saver($pdo, new Indexer($pdo, $content, null, null, $urls), $purger, $revisions, $settings, $content, null, $urls));
 
-        // Narrow patterns first, the catch-all page slug last.
-        $app->route('/auth/login', AuthController::class, 'login');
-        $app->route('/auth/attempt', AuthController::class, 'attempt');
-        $app->route('/auth/logout', AuthController::class, 'logout');
+        // Narrow patterns first, the catch-alls last.
+        if ($urls->authRoutes()) {
+            $app->route($urls->login(), AuthController::class, 'login');
+            $app->route($urls->attempt(), AuthController::class, 'attempt');
+            $app->route($urls->logout(), AuthController::class, 'logout');
+        }
         AdminRoutes::register($app);
         // Unknown admin addresses answer every routed verb like a real one does to a stranger (see Admin\Gate).
         $app->route('/admin', MissController::class, 'bare');
-        $app->route('/cms/events', EventsController::class, 'record');
-        $app->route('/members/join', MembersController::class, 'join');
-        if (($config['members_cross_site'] ?? false) === true) {
-            $app->route('/members/join-from-static', MembersController::class, 'joinFromStatic');
+        if ($urls->events() !== null) {
+            $app->route($urls->events(), EventsController::class, 'record');
         }
-        $app->route('/', BlogController::class, 'home');
-        $app->route('/page/<n>', BlogController::class, 'homePage');
-        $app->route('/blog', BlogController::class, 'blog');
-        $app->route('/blog/<slug>', BlogController::class, 'show');
-        $app->route('/blog/page/<n>', BlogController::class, 'blogPage');
-        $app->route('/tag/<tag>', BlogController::class, 'tag');
-        $app->route('/tag/<tag>/page/<n>', BlogController::class, 'tagPage');
-        $app->route('/author/<id>', BlogController::class, 'author');
-        $app->route('/author/<id>/page/<n>', BlogController::class, 'authorPage');
-        $app->route('/docs', DocsController::class, 'index');
-        $app->route('/docs/search', DocsController::class, 'search');
-        $app->route('/docs/<section>/<slug>', DocsController::class, 'show');
-        $app->route('/search', SearchController::class, 'index');
-        $app->route('/sitemap.xml', SeoController::class, 'sitemap');
-        $app->route('/rss.xml', SeoController::class, 'rss');
-        $app->route('/robots.txt', SeoController::class, 'robots');
-        $app->route('/<slug>', PageController::class, 'show');
-        // Deeper paths nothing else owns: only here so a stored redirect gets its lookup before the 404.
-        $app->route('/<a>/<b>', MissController::class, 'any');
-        $app->route('/<a>/<b>/<c>', MissController::class, 'any');
-        $app->route('/<a>/<b>/<c>/<d>', MissController::class, 'any');
+        if ($urls->members() !== null) {
+            $app->route($urls->members(), MembersController::class, 'join');
+            if (($config['members_cross_site'] ?? false) === true) {
+                $app->route((string) $urls->membersFromStatic(), MembersController::class, 'joinFromStatic');
+            }
+        }
+        if ($urls->home() !== null) {
+            $app->route($urls->home(), BlogController::class, 'home');
+            $app->route(Urls::join($urls->home(), '/page/<n>'), BlogController::class, 'homePage');
+        }
+        if ($urls->blog() !== null && !$urls->blogAtRoot()) {
+            $app->route($urls->blog(), BlogController::class, 'blog');
+            $app->route((string) $urls->post('<slug>'), BlogController::class, 'show');
+            $app->route(Urls::join($urls->blog(), '/page/<n>'), BlogController::class, 'blogPage');
+        }
+        if ($urls->tag('<tag>') !== null) {
+            $app->route((string) $urls->tag('<tag>'), BlogController::class, 'tag');
+            $app->route(Urls::join((string) $urls->tag('<tag>'), '/page/<n>'), BlogController::class, 'tagPage');
+        }
+        if ($urls->author('<id>') !== null) {
+            $app->route((string) $urls->author('<id>'), BlogController::class, 'author');
+            $app->route(Urls::join((string) $urls->author('<id>'), '/page/<n>'), BlogController::class, 'authorPage');
+        }
+        if ($urls->docs() !== null) {
+            $app->route($urls->docs(), DocsController::class, 'index');
+            $app->route((string) $urls->docsSearch(), DocsController::class, 'search');
+            $app->route((string) $urls->doc('<section>', '<slug>'), DocsController::class, 'show');
+        }
+        if ($urls->search() !== null) {
+            $app->route($urls->search(), SearchController::class, 'index');
+        }
+        if ($urls->sitemap() !== null) {
+            $app->route($urls->sitemap(), SeoController::class, 'sitemap');
+        }
+        if ($urls->feed() !== null) {
+            $app->route($urls->feed(), SeoController::class, 'rss');
+        }
+        if ($urls->robots() !== null) {
+            $app->route($urls->robots(), SeoController::class, 'robots');
+        }
+        if ($urls->blogAtRoot()) {
+            $app->route((string) $urls->post('<slug>'), BlogController::class, 'show');
+        }
+        if ($urls->page('<slug>') !== null) {
+            $app->route($urls->page('<slug>'), PageController::class, 'show');
+            // Deeper paths nothing else owns: only here so a stored redirect gets its lookup before the 404.
+            // They exist only when this site owns the whole prefix; a host that keeps its own pages does
+            // its own redirect lookup (see Redirects::response).
+            $app->route($urls->prefix() . '/<a>/<b>', MissController::class, 'any');
+            $app->route($urls->prefix() . '/<a>/<b>/<c>', MissController::class, 'any');
+            $app->route($urls->prefix() . '/<a>/<b>/<c>/<d>', MissController::class, 'any');
+        }
     }
 
     /** @return array<string, mixed> */

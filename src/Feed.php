@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Kip\Cms;
 
 use Kip\Cms\Seo\Xml;
+use Kip\Cms\Site\Urls;
 
 /**
  * rss.xml (RSS 2.0) from Query::rssPosts(). Pure: rows in, XML out. Item links
@@ -16,8 +17,9 @@ final class Feed
     /**
      * @param list<array<string, mixed>> $posts newest first
      */
-    public static function rss(array $posts, string $baseUrl, string $title, string $description, string $timezone = 'UTC'): string
+    public static function rss(array $posts, string $baseUrl, string $title, string $description, string $timezone = 'UTC', ?Urls $urls = null): string
     {
+        $urls ??= new Urls();
         $base = rtrim($baseUrl, '/');
         try {
             $zone = new \DateTimeZone($timezone);
@@ -36,7 +38,11 @@ final class Feed
         $last = '';
         foreach ($posts as $p) {
             $s = static fn(string $k): string => is_scalar($p[$k] ?? null) ? (string) $p[$k] : '';
-            $link = $base . '/blog/' . $s('slug');
+            $path = $urls->post($s('slug'));
+            if ($path === null) {
+                continue;
+            }
+            $link = $base . $path;
             $pub = $s('published_at_utc') !== '' ? $date($s('published_at_utc')) : '';
             $last = $last === '' ? $pub : $last;
             $items .= "    <item>\n"
@@ -54,9 +60,9 @@ final class Feed
             . '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">' . "\n"
             . "  <channel>\n"
             . '    <title>' . Xml::text($title) . "</title>\n"
-            . '    <link>' . Xml::text($base . '/') . "</link>\n"
+            . '    <link>' . Xml::text($base . ($urls->home() ?? '/')) . "</link>\n"
             . '    <description>' . Xml::text($description !== '' ? $description : $title) . "</description>\n"
-            . '    <atom:link href="' . Xml::text($base . '/rss.xml') . '" rel="self" type="application/rss+xml"/>' . "\n"
+            . '    <atom:link href="' . Xml::text($base . ($urls->feed() ?? '/rss.xml')) . '" rel="self" type="application/rss+xml"/>' . "\n"
             . ($last !== '' ? '    <lastBuildDate>' . $last . "</lastBuildDate>\n" : '')
             . $items
             . "  </channel>\n</rss>\n";

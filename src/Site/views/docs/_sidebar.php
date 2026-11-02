@@ -6,7 +6,7 @@
     <ul>
 <?php foreach ($s['pages'] as $p):
     $here = ($current ?? null) === [$p['section'], $p['slug']]; ?>
-      <li><a href="/docs/<?= $this->e($p['section']) ?>/<?= $this->e($p['slug']) ?>"<?= $here ? ' aria-current="page"' : '' ?>><?= $this->e($p['title']) ?></a></li>
+      <li><a href="<?= $this->e($urls->doc($p['section'], $p['slug'])) ?>"<?= $here ? ' aria-current="page"' : '' ?>><?= $this->e($p['title']) ?></a></li>
 <?php endforeach; ?>
     </ul>
   </details>

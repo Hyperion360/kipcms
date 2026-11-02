@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Kip\Cms;
 
+use Kip\Cms\Site\Urls;
+
 /**
  * Keeps the disposable SQLite index in step with the markdown files.
  * Files are truth; the content hash decides whether a file really changed.
@@ -26,12 +28,14 @@ final class Indexer
     private array $vanished = [];
     /** A body shorter than this is too generic to say two files are the same document. */
     private const MIN_BODY_BYTES = 40;
+    private readonly Urls $urls;
 
     /**
      * @param (\Closure(): int)|null $clock unix seconds; injectable for tests
      */
-    public function __construct(private readonly \PDO $db, string $contentDir, ?\Closure $clock = null, ?Markdown $markdown = null)
+    public function __construct(private readonly \PDO $db, string $contentDir, ?\Closure $clock = null, ?Markdown $markdown = null, ?Urls $urls = null)
     {
+        $this->urls = $urls ?? new Urls();
         $this->root = rtrim($contentDir, '/');
         $this->markdown = $markdown ?? new Markdown();
         $this->clock = $clock ?? static fn(): int => time();
@@ -289,13 +293,13 @@ final class Indexer
         }
         $docs = is_array($doc->meta['docs'] ?? null) ? $doc->meta['docs'] : [];
         $section = is_string($docs['section'] ?? null) ? $docs['section'] : '';
-        $url = Redirects::urlFor($type, $slug, $section);
+        $url = Redirects::urlFor($type, $slug, $section, $this->urls);
         $note = static function (IndexReport $r, string $from, string $to): void {
             $r->redirects[$from] = $to;
         };
         $old = null;
         if ($before !== null && ($before['status'] ?? '') === 'published') {
-            $old = Redirects::urlFor((string) $before['type'], (string) $before['slug'], (string) ($before['docs_section'] ?? ''));
+            $old = Redirects::urlFor((string) $before['type'], (string) $before['slug'], (string) ($before['docs_section'] ?? ''), $this->urls);
         } elseif ($before === null) {
             $old = $this->claimVanished($doc, $hash);
         }
@@ -332,7 +336,7 @@ final class Indexer
         if (!is_array($row)) {
             return;
         }
-        $url = Redirects::urlFor((string) $row['type'], (string) $row['slug'], (string) ($row['docs_section'] ?? ''));
+        $url = Redirects::urlFor((string) $row['type'], (string) $row['slug'], (string) ($row['docs_section'] ?? ''), $this->urls);
         $meta = json_decode((string) $row['meta'], true);
         $keys = ['h:' . $row['file_hash']];
         $id = is_array($meta) ? self::stableId($meta) : '';

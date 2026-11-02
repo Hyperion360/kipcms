@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Kip\Cms;
 
+use Kip\Cms\Site\Urls;
+
 /**
  * Orders the docs sidebar and derives prev/next links. Pure: takes the rows
  * the single docs query returns and never touches the database.
@@ -59,7 +61,7 @@ final class DocsNav
      * @param array<string, mixed> $docs the page's `docs` frontmatter map
      * @return array{prev: array{href: string, label: string, slug: string, title: string, section: string}|null, next: array{href: string, label: string, slug: string, title: string, section: string}|null}
      */
-    public static function neighbors(array $rows, string $section, string $slug, array $docs = []): array
+    public static function neighbors(array $rows, string $section, string $slug, array $docs = [], ?Urls $urls = null): array
     {
         $flat = [];
         foreach (self::sections($rows) as $s) {
@@ -74,7 +76,7 @@ final class DocsNav
                 break;
             }
         }
-        return ['prev' => self::side('prev', $found['prev'], $docs), 'next' => self::side('next', $found['next'], $docs)];
+        return ['prev' => self::side('prev', $found['prev'], $docs, $urls ?? new Urls()), 'next' => self::side('next', $found['next'], $docs, $urls ?? new Urls())];
     }
 
     /**
@@ -82,7 +84,7 @@ final class DocsNav
      * @param array<string, mixed> $docs
      * @return array{href: string, label: string, slug: string, title: string, section: string}|null
      */
-    private static function side(string $side, ?array $page, array $docs): ?array
+    private static function side(string $side, ?array $page, array $docs, Urls $urls): ?array
     {
         $link = $docs[$side . '_link'] ?? null;
         if (is_string($link) && self::safeLink($link)) {
@@ -94,7 +96,7 @@ final class DocsNav
             return null;
         }
         $label = is_string($setting) && trim($setting) !== '' ? trim($setting) : $page['title'];
-        return ['href' => '/docs/' . $page['section'] . '/' . $page['slug'], 'label' => $label] + $page;
+        return ['href' => $urls->doc($page['section'], $page['slug']) ?? '/docs/' . $page['section'] . '/' . $page['slug'], 'label' => $label] + $page;
     }
 
     private static function safeLink(string $link): bool

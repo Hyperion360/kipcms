@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Kip\Cms\Admin;
 
+use Kip\Cms\Site\Urls;
 use Kip\Http\Response;
 use Kip\Session;
 use Kip\View;
@@ -12,7 +13,7 @@ final class Screen
 {
     private readonly View $view;
 
-    public function __construct(private readonly Session $session, private readonly Gate $gate)
+    public function __construct(private readonly Session $session, private readonly Gate $gate, private readonly Urls $urls)
     {
         $this->view = new View(__DIR__ . '/views');
     }
@@ -24,6 +25,8 @@ final class Screen
             'title' => $title,
             'csrf' => $this->session->csrfToken(),
             'who' => $this->gate->email(),
+            'siteHome' => $this->urls->home() ?? $this->urls->blog() ?? '/',
+            'logoutUrl' => $this->urls->logout(),
         ]);
         return new Response($html, $status);
     }
