@@ -3,10 +3,10 @@
     "description": "Runnable KipCMS demo site",
     "type": "project",
     "license": "MIT",
-    "require": { "php": ">=8.3", "ext-pdo_sqlite": "*", "kip/cms": "*", "kip/framework": "*" },
+    "require": { "php": ">=8.3", "ext-pdo_sqlite": "*", "kip/cms": "*" },
     "repositories": [
         { "type": "path", "url": "..", "options": { "symlink": true } },
-        { "type": "path", "url": "../../MVC-Lite-routes", "options": { "symlink": true } }
+        { "type": "vcs", "url": "https://github.com/Hyperion360/kip.git" }
     ],
     "minimum-stability": "dev",
     "prefer-stable": true

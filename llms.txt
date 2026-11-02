@@ -5,6 +5,7 @@
 ## Start here
 
 - [README](README.md): what KipCMS is and how to run the demo.
+- [Mount in an existing Kip app](docs/integration.md): composer install, `Site::mount`, mount prefix and routes, layout hook, sessions and admin check, `vendor/bin/kipcms`.
 - [Agent quickstart](docs/agent-quickstart.md): build a site by writing files and reading reindex output.
 - [File format reference](docs/file-format.md): every frontmatter key and publish gate code.
 

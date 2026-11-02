@@ -1,0 +1,22 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+use Kip\Cms\Site\Cli;
+
+// Installed as vendor/bin/kipcms, this file sits in vendor/kip/cms/bin; run from a checkout it sits in bin/.
+$autoload = null;
+foreach ([__DIR__ . '/../../../autoload.php', __DIR__ . '/../vendor/autoload.php', getcwd() . '/vendor/autoload.php'] as $candidate) {
+    if (is_file($candidate)) {
+        $autoload = $candidate;
+        break;
+    }
+}
+if ($autoload === null) {
+    fwrite(STDERR, "Cannot find vendor/autoload.php. Run composer install first.\n");
+    exit(2);
+}
+require $autoload;
+
+$env = getenv('KIP_CONFIG');
+exit(Cli::run($argv, (string) getcwd(), __FILE__, $env === false ? null : $env));

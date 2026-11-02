@@ -402,7 +402,7 @@ final class Console
         $buildConfig = $config;
         unset($buildConfig['cache_db']); // a build renders from the index, never from a cache that might be stale
         $origin = (string) ($flags['origin'] ?? (getenv('KIP_ORIGIN') ?: ($config['static_origin'] ?? '')));
-        $assets = (string) ($flags['assets'] ?? ($config['public_dir'] ?? dirname((string) $config['app_dir']) . '/public'));
+        $assets = (string) ($flags['assets'] ?? ($config['public_dir'] ?? (isset($config['app_dir']) ? dirname((string) $config['app_dir']) . '/public' : '')));
         try {
             $exporter = \Kip\Cms\Exporter::fromApp($boot($buildConfig), $origin, $assets, array_key_exists('alias-pages', $flags), array_key_exists('client-search', $flags));
             if ($toS3) {
@@ -424,7 +424,11 @@ final class Console
                 ));
                 $where = 's3://' . $flags['s3-bucket'];
             } else {
-                $out = ($flags['out'] ?? '') !== '' ? $flags['out'] : dirname((string) $config['app_dir']) . '/dist';
+                $out = ($flags['out'] ?? '') !== '' ? $flags['out'] : (isset($config['app_dir']) ? dirname((string) $config['app_dir']) . '/dist' : '');
+                if ($out === '') {
+                    fwrite($this->err, "Pass --out=DIR, or set app_dir in the config so the build can default to dist/ beside it.\n");
+                    return 2;
+                }
                 $destination = new \Kip\Cms\Export\LocalDestination($out, $pruneKeep);
                 $where = $out;
             }
@@ -501,6 +505,10 @@ final class Console
     private function cmdScheduleRun(array $argv, array $config, \Closure $boot, string $script): int
     {
         // From a once-a-minute system cron entry. Exits non-zero when any due job failed.
+        if (!isset($config['app_dir'])) {
+            fwrite($this->err, "schedule:run reads app/schedule.php. Set app_dir in the config to the folder that holds schedule.php.\n");
+            return 2;
+        }
         return (new \Kip\Cron\Scheduler((string) $config['app_dir'], $script))->runDue(new \DateTimeImmutable());
     }
 }

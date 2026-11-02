@@ -1,13 +1,56 @@
 # Mount KipCMS in an Existing Kip App
 
-KipCMS is a package, not an app. You add it to a Kip app with one call, after `new App($config)`:
+KipCMS is a package, not an app. You add it to a Kip app with Composer and one call.
+
+## Install
+
+KipCMS needs PHP 8.3 or newer with `pdo_sqlite` (and an SQLite build with FTS5), and the Kip framework.
+
+The route table KipCMS relies on is not in a framework release yet, so for now the framework comes from its branch. Both packages live in private GitHub repositories, so Composer needs a GitHub token it can use (see "Private Repositories" below). Add both repositories and allow dev versions in your app's `composer.json`:
+
+```json
+{
+    "repositories": [
+        { "type": "vcs", "url": "https://github.com/Hyperion360/kip.git" },
+        { "type": "vcs", "url": "https://github.com/Hyperion360/kipcms.git" }
+    ],
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}
+```
+
+Then run:
+
+    composer require kip/cms:dev-main kip/framework:dev-feat/route-table
+
+Once the framework releases the route table, KipCMS will require `kip/framework` at `^0.7`, the repositories entries go away, and `minimum-stability` can go back to `stable`. Until then `dev-feat/route-table` is the honest requirement: an older framework has no route table and KipCMS will not mount.
+
+Composer also links `vendor/bin/kipcms`, the command line for an app that has no bin script of its own. It reads `config.php` in the working directory, or `--config=PATH`, or the `KIP_CONFIG` variable, and mounts the site with the options under the config's `cms` key:
+
+    vendor/bin/kipcms cms:reindex
+    vendor/bin/kipcms --config=config/cms.php cms:deploy --validate
+
+An app that needs a layout hook or an admin check in its commands writes its own bin script and calls `Kip\Cms\Site\Console::run($argv, $config, $boot, __FILE__)`.
+
+## Mount It
+
+Your front controller builds the app, mounts the site, and hands over the request. This is the whole file:
 
 ```php
-use Kip\Cms\Site\Site;
+<?php
+declare(strict_types=1);
 
-$app = new App($config);
-Site::mount($app);
+require __DIR__ . '/../vendor/autoload.php';
+
+$config = require __DIR__ . '/../config.php';
+
+$request = Kip\Http\Request::fromGlobals();
+$app = new Kip\App($config, Kip\Cms\Site\Sessions::lazy($config, $request->secure));
+Kip\Cms\Site\Site::mount($app);
+$app->handle($request)->send();
 ```
+
+The config needs `db` (`['dsn' => 'sqlite:/path/cms.sqlite']`), `content_dir`, `data_dir` and `media_dir`. Add `cache_db` for the page cache, and `cms.base_url` (or the Base URL setting in the admin): the sitemap, feed and canonical links need an absolute address, and the sitemap and feed answer 404 until one is set. `demo/config.php` is a complete example. `app_dir` is only needed for `schedule:run` and as the default place `cms:build` writes `dist/`; without it pass `--out=DIR`. Then run `vendor/bin/kipcms cms:reindex` and `vendor/bin/kipcms user:create`.
 
 That registers the admin, the public site, the sitemap, the feed and the rest. The sections below cover how to move it, theme it and configure it.
 
@@ -84,3 +127,11 @@ Set `cms.session_name` to give the cookie its own name. To let your own users in
 ## Settings From the Host
 
 `base_url`, `name`, `language` and `timezone` can come from your app config under `cms`. They win over `content/settings.json`, which stays the fallback. See "Host app values win" in `docs/file-format.md`.
+
+## Private Repositories
+
+While the repositories are private, `composer require` asks GitHub for a zip of each package, and for a private repository that request answers 404 unless Composer has a token. Create a fine-grained token with read access to the two repositories and run `composer config --global github-oauth.github.com <token>`. A 404 on a zipball URL is this problem, not a missing package. A host that cannot hold a token can clone both repositories beside the app and use `path` repositories instead.
+
+## Why Some Things Are Fixed
+
+The admin lives at `/admin/cms` and the sign-in routes at `/auth/*` for the reasons given under Mount Options. The sign-in page and the admin pages are always `lang="en"`, and the sign-in page is not themed by your layout hook, because both are tools for the site owner, not pages for visitors.

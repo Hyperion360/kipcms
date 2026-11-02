@@ -12,7 +12,12 @@
     "require": {
         "php": ">=8.3",
         "ext-pdo": "*",
+        "ext-pdo_sqlite": "*",
         "kip/framework": "dev-feat/route-table"
+    },
+    "suggest": {
+        "ext-openssl": "Needed only for the Search Console import (cms:gsc:fetch), which signs a Google sign-in assertion.",
+        "ext-zip": "Needed only for cms:backup to write one .zip file; without it the backup is a plain folder."
     },
     "require-dev": {
         "phpunit/phpunit": "^11",
@@ -43,5 +48,8 @@
             "@lint",
             "@test"
         ]
-    }
+    },
+    "bin": [
+        "bin/kipcms"
+    ]
 }
