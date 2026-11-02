@@ -1,4 +1,3 @@
-<?php $this->layout('layout'); ?>
 <?php if ($ok): ?>
 <h1>Thanks</h1>
 <p>Your address is on the list. We do not send email from this site yet, so nothing will arrive until that changes.</p>

@@ -1,4 +1,3 @@
-<?php $this->layout('layout'); ?>
 <section>
   <h1><?= $this->e($author['name']) ?></h1>
 <?php if (($author['bio'] ?? '') !== ''): ?>

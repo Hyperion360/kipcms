@@ -27,6 +27,6 @@ final class PageController
         if ($page === null) {
             return $this->notFound->respond();
         }
-        return new Response($this->view->render('pages/show', $this->frame->with((string) $page['title'], ['page' => $page], $this->head->page($page))));
+        return new Response($this->view->page('pages/show', $this->frame->with((string) $page['title'], ['page' => $page], $this->head->page($page))));
     }
 }

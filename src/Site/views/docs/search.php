@@ -1,4 +1,3 @@
-<?php $this->layout('layout'); ?>
 <h1>Search Docs</h1>
 <form method="get" action="<?= $this->e($urls->docsSearch()) ?>" role="search">
   <label>Search <input type="search" name="q" value="<?= $this->e($q) ?>"></label>

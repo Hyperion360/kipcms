@@ -1,4 +1,3 @@
-<?php $this->layout('layout'); ?>
 <div class="docs">
 <?= $this->render('docs/_sidebar', ['sections' => $sections, 'urls' => $urls]) ?>
   <section>

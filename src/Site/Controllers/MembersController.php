@@ -52,14 +52,14 @@ final class MembersController
         if ($this->members->atCap()) {
             // Everyone gets the same answer once the day's cap is reached, so it cannot be used to probe the list.
             $seo = ['kind' => 'none', 'title' => 'Subscribe', 'noindex' => true, 'no_canonical' => true];
-            return (new Response($this->view->render('members/join', $this->frame->with('Subscribe', ['ok' => false, 'full' => true, 'email' => ''], $seo)), 429))->withHeader('Retry-After', (string) (86400 - time() % 86400));
+            return (new Response($this->view->page('members/join', $this->frame->with('Subscribe', ['ok' => false, 'full' => true, 'email' => ''], $seo)), 429))->withHeader('Retry-After', (string) (86400 - time() % 86400));
         }
         $added = $this->members->add($email, $this->request->postStr('source'), $this->request->ip);
         $seo = ['kind' => 'none', 'title' => 'Subscribe', 'noindex' => true, 'no_canonical' => true];
         if ($added === null) {
-            return new Response($this->view->render('members/join', $this->frame->with('Subscribe', ['ok' => false, 'email' => trim($email)], $seo)), 422);
+            return new Response($this->view->page('members/join', $this->frame->with('Subscribe', ['ok' => false, 'email' => trim($email)], $seo)), 422);
         }
         // A repeat gets the same page as a first signup, so the form cannot be used to probe the list.
-        return new Response($this->view->render('members/join', $this->frame->with('Thanks', ['ok' => true, 'email' => ''], $seo)));
+        return new Response($this->view->page('members/join', $this->frame->with('Thanks', ['ok' => true, 'email' => ''], $seo)));
     }
 }

@@ -35,7 +35,7 @@ use Kip\Cms\Validator;
 final class Site
 {
     /**
-     * @param array<string, mixed> $options prefix, routes (see Urls), views (override template directory), not_found (false leaves the app's own notFound handler alone)
+     * @param array<string, mixed> $options prefix, routes (see Urls), views (override template directory), layout (callable(array $page): string that wraps every content page, see Templates::page), not_found (false leaves the app's own notFound handler alone)
      */
     public static function mount(App $app, array $options = []): void
     {
@@ -43,6 +43,10 @@ final class Site
         $cms = $app->config('cms');
         $options += is_array($cms) ? $cms : [];
         $urls = new Urls($options);
+        $layout = $options['layout'] ?? null;
+        if ($layout !== null && !is_callable($layout)) {
+            throw new \InvalidArgumentException('The layout option must be a callable taking the page array and returning the document.');
+        }
         $app->container->instance(Urls::class, $urls);
         $dataDir = (string) ($config['data_dir'] ?? '');
         if ($dataDir !== '' && !is_dir($dataDir)) {
@@ -54,7 +58,7 @@ final class Site
         $content = (string) $config['content_dir'];
         $settings = Settings::fromConfig($config);
         $app->container->instance(Settings::class, $settings);
-        $app->container->instance(Templates::class, new Templates((string) ($options['views'] ?? '')));
+        $app->container->instance(Templates::class, new Templates((string) ($options['views'] ?? ''), $layout));
         // Admin writes go through a raw PDO, so the framework's write tap never fires: the Saver purges explicitly.
         $revisions = new Revisions($pdo);
         $app->container->instance(Revisions::class, $revisions);

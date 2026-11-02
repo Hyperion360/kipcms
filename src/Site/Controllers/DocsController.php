@@ -30,7 +30,7 @@ final class DocsController
     public function index(): Response
     {
         $sections = DocsNav::sections($this->query->docsSidebar());
-        return new Response($this->view->render('docs/index', $this->frame->with('Docs', ['sections' => $sections], $this->head->docsIndex())));
+        return new Response($this->view->page('docs/index', $this->frame->with('Docs', ['sections' => $sections], $this->head->docsIndex())));
     }
 
     public function show(string $section, string $slug): Response
@@ -43,7 +43,7 @@ final class DocsController
         $docs = is_array($meta) && is_array($meta['docs'] ?? null) ? $meta['docs'] : [];
         $built = DocsToc::build((string) $row['html'], $docs['toc'] ?? null);
         $row['html'] = $built['html'];
-        return new Response($this->view->render('docs/show', $this->frame->with((string) $row['title'], [
+        return new Response($this->view->page('docs/show', $this->frame->with((string) $row['title'], [
             'doc' => $row,
             'toc' => count($built['toc']) >= 2 ? $built['toc'] : [],
             'sections' => DocsNav::sections($row['sidebar']),
@@ -56,7 +56,7 @@ final class DocsController
     {
         $q = trim($this->request->str('q'));
         // The noindex header also keeps the page cache from storing a row per distinct query.
-        return (new Response($this->view->render('docs/search', $this->frame->with('Search Docs', [
+        return (new Response($this->view->page('docs/search', $this->frame->with('Search Docs', [
             'q' => $q, 'results' => $q === '' ? [] : $this->query->search($q, 'docs'),
         ], $this->head->search('Search Docs')))))->withHeader('X-Robots-Tag', 'noindex');
     }

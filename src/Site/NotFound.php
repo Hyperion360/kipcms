@@ -30,6 +30,6 @@ final class NotFound
                 return Response::redirect($hit['to'], $hit['status']);
             }
         }
-        return new Response($this->view->render('404', $this->frame->with('Not Found')), 404);
+        return new Response($this->view->page('404', $this->frame->with('Not Found')), 404);
     }
 }

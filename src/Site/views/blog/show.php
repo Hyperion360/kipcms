@@ -1,4 +1,3 @@
-<?php $this->layout('layout'); ?>
 <article>
   <h1><?= $this->e($post['title']) ?></h1>
   <p><time datetime="<?= $this->e($post['published_at_utc']) ?>"><?= $this->e(substr((string) $post['published_at'], 0, 10)) ?></time><?php if (($post['author_name'] ?? '') !== ''): ?> by <?= $urls->author((string) $post['author']) !== null ? '<a href="' . $this->e($urls->author((string) $post['author'])) . '">' . $this->e($post['author_name']) . '</a>' : $this->e($post['author_name']) ?><?php endif; ?></p>

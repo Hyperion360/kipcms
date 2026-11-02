@@ -29,11 +29,32 @@ final class Frame
             'site' => $site,
             'lang' => $this->settings->language(),
             'head' => $seo === null ? $this->head->notFound() : $this->head->block($seo),
-            'nav' => $this->urls->nav(),
+            'nav' => $this->nav(),
             'urls' => $this->urls,
             'path' => $this->request->path,
             'beacon' => $this->beacon($title === '' ? $site : $title, $extra, $seo),
         ];
+    }
+
+    /**
+     * The primary navigation with the current section marked: Home is current on the home page and
+     * its pages, every other item on its own address and everything beneath it.
+     *
+     * @return list<array{label: string, href: string, current: bool}>
+     */
+    private function nav(): array
+    {
+        $path = $this->request->path;
+        $home = rtrim((string) $this->urls->home(), '/');
+        $out = [];
+        foreach ($this->urls->nav() as $item) {
+            $href = rtrim($item['href'], '/');
+            $current = $href === $home
+                ? rtrim($path, '/') === $home || str_starts_with($path, $home . '/page/')
+                : $path === $href || str_starts_with($path, $href . '/');
+            $out[] = $item + ['current' => $current];
+        }
+        return $out;
     }
 
     /**

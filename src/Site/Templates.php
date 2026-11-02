@@ -15,9 +15,45 @@ final class Templates
 {
     private readonly View $view;
 
-    public function __construct(string $overrideDir = '')
+    /** @var (\Closure(array<string, mixed>): string)|null */
+    private readonly ?\Closure $layout;
+
+    /**
+     * @param callable(array<string, mixed>): string|null $layout the host's page wrapper; null keeps the package layout
+     */
+    public function __construct(string $overrideDir = '', ?callable $layout = null)
     {
         $this->view = new View(__DIR__ . '/views', '', $overrideDir);
+        $this->layout = $layout === null ? null : \Closure::fromCallable($layout);
+    }
+
+    /**
+     * Renders a full page: the template's body, wrapped by the host's layout callable when one is
+     * set, otherwise by the package layout. The callable gets one array: title (the full title),
+     * head (the SEO tags, ready to print), body (the page content, ready to print), nav (list of
+     * label, href, current), site (the site name), lang, path (the request path), beacon (the
+     * analytics script tag or ''), and urls (the Urls map). It returns the whole document.
+     *
+     * @param array<string, mixed> $data
+     */
+    public function page(string $template, array $data = []): string
+    {
+        $body = $this->view->render($template, $data);
+        $page = [
+            'title' => (string) ($data['title'] ?? ''),
+            'head' => (string) ($data['head'] ?? ''),
+            'body' => $body,
+            'nav' => $data['nav'] ?? [],
+            'site' => (string) ($data['site'] ?? ''),
+            'lang' => (string) ($data['lang'] ?? 'en'),
+            'path' => (string) ($data['path'] ?? ''),
+            'beacon' => (string) ($data['beacon'] ?? ''),
+            'urls' => $data['urls'] ?? null,
+        ];
+        if ($this->layout !== null) {
+            return ($this->layout)($page);
+        }
+        return $this->view->render('layout', $data + ['content' => $body]);
     }
 
     /** @param array<string, mixed> $data */

@@ -1,4 +1,3 @@
-<?php $this->layout('layout'); ?>
 <h1><?= $this->e($heading) ?></h1>
 <?php foreach ($posts as $p): ?>
 <article>
