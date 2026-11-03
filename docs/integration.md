@@ -83,6 +83,17 @@ Two things do not move. The admin stays at `/admin/cms`, because every admin for
 
 Change a route and the stored page index and the page cache hold old addresses. Run `php bin/kip cms:reindex` (or `cms:deploy`) after changing the map.
 
+## Listing the Routes
+
+`Site::routes($options = [], $config = [])` returns the routes a mount registers as a list of `"VERB /path"` strings, in registration order, with parameters named (`GET /blog/<slug>`). It takes the same options as `Site::mount` and reads the `cms` key of `$config` the same way, so no app has to boot. Both calls build from one table, and a test holds them equal.
+
+```php
+$routes = Site::routes([], $config);
+// ['GET /auth/login', 'POST /auth/attempt', ..., 'GET /blog/<slug>', 'GET /<slug>', ...]
+```
+
+Use it in a route inventory test: assert that every address your host serves is either in this list or one of your own, and that nothing else claims a path under the prefix. Pass `members_cross_site` in `$config` if you set it, since it adds a route.
+
 ## Layout Hook
 
 By default every public page renders inside the package layout. To render the same content inside your own layout, pass a callable:

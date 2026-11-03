@@ -144,75 +144,122 @@ final class Site
         }
         $app->container->instance(Saver::class, new Saver($pdo, new Indexer($pdo, $content, null, null, $urls), $purger, $revisions, $settings, $content, null, $urls, Locks::runtimeDir($config)));
 
-        // Narrow patterns first, the catch-alls last.
-        if ($urls->authRoutes() && !$adminOff) {
-            $app->route($urls->login(), AuthController::class, 'login');
-            $app->route($urls->attempt(), AuthController::class, 'attempt');
-            $app->route($urls->logout(), AuthController::class, 'logout');
+        foreach (self::table($urls, !$adminOff, ($config['members_cross_site'] ?? false) === true) as [$pattern, $controller, $action]) {
+            $app->route($pattern, $controller, $action);
         }
-        if (!$adminOff) {
-            AdminRoutes::register($app);
+    }
+
+    /**
+     * Every route a mount registers, as "VERB /path" in registration order (the first match wins, so
+     * the order is part of the answer). Parameters keep their names: `GET /blog/<slug>`. It reads the
+     * same options as mount(), including the `cms` key of $config, and is built from the same table
+     * mount() registers, so a host can assert its route inventory without booting an app:
+     *
+     *     $routes = Site::routes(['prefix' => '/help', 'admin' => false], $config);
+     *
+     * @param array<string, mixed> $options the same options as mount()
+     * @param array<string, mixed> $config the app config; only `cms` and `members_cross_site` are read
+     * @return list<string>
+     */
+    public static function routes(array $options = [], array $config = []): array
+    {
+        $cms = $config['cms'] ?? null;
+        $options += is_array($cms) ? $cms : [];
+        $out = [];
+        foreach (self::table(new Urls($options), ($options['admin'] ?? null) !== false, ($config['members_cross_site'] ?? false) === true) as [$pattern, $controller, $action]) {
+            $verbs = [];
+            foreach ((new \ReflectionMethod($controller, $action))->getAttributes() as $attr) {
+                $verb = strtoupper(substr(strrchr('\\' . $attr->getName(), '\\'), 1));
+                if (in_array($verb, ['GET', 'POST', 'PUT', 'DELETE'], true)) {
+                    $verbs[] = $verb;
+                }
+            }
+            foreach ($verbs === [] ? ['GET'] : $verbs as $verb) {
+                $out[] = $verb . ' ' . $pattern;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * The one list of routes: narrow patterns first, the catch-alls last.
+     *
+     * @return list<array{string, class-string, string}> pattern, controller, action
+     */
+    private static function table(Urls $urls, bool $admin, bool $membersCrossSite): array
+    {
+        $t = [];
+        if ($admin) {
+            if ($urls->authRoutes()) {
+                $t[] = [$urls->login(), AuthController::class, 'login'];
+                $t[] = [$urls->attempt(), AuthController::class, 'attempt'];
+                $t[] = [$urls->logout(), AuthController::class, 'logout'];
+            }
+            foreach (AdminRoutes::table() as $r) {
+                $t[] = $r;
+            }
             // Unknown admin addresses answer every routed verb like a real one does to a stranger (see Admin\Gate).
-            $app->route('/admin', MissController::class, 'bare');
+            $t[] = ['/admin', MissController::class, 'bare'];
         }
         if ($urls->stylesheet() !== null) {
-            $app->route($urls->stylesheet(), StylesheetController::class, 'css');
+            $t[] = [$urls->stylesheet(), StylesheetController::class, 'css'];
         }
         if ($urls->events() !== null) {
-            $app->route($urls->events(), EventsController::class, 'record');
+            $t[] = [$urls->events(), EventsController::class, 'record'];
         }
         if ($urls->members() !== null) {
-            $app->route($urls->members(), MembersController::class, 'join');
-            if (($config['members_cross_site'] ?? false) === true) {
-                $app->route((string) $urls->membersFromStatic(), MembersController::class, 'joinFromStatic');
+            $t[] = [$urls->members(), MembersController::class, 'join'];
+            if ($membersCrossSite) {
+                $t[] = [(string) $urls->membersFromStatic(), MembersController::class, 'joinFromStatic'];
             }
         }
         if ($urls->home() !== null) {
-            $app->route($urls->home(), BlogController::class, 'home');
-            $app->route(Urls::join($urls->home(), '/page/<n>'), BlogController::class, 'homePage');
+            $t[] = [$urls->home(), BlogController::class, 'home'];
+            $t[] = [Urls::join($urls->home(), '/page/<n>'), BlogController::class, 'homePage'];
         }
         if ($urls->blog() !== null && !$urls->blogAtRoot()) {
-            $app->route($urls->blog(), BlogController::class, 'blog');
-            $app->route((string) $urls->post('<slug>'), BlogController::class, 'show');
-            $app->route(Urls::join($urls->blog(), '/page/<n>'), BlogController::class, 'blogPage');
+            $t[] = [$urls->blog(), BlogController::class, 'blog'];
+            $t[] = [(string) $urls->post('<slug>'), BlogController::class, 'show'];
+            $t[] = [Urls::join($urls->blog(), '/page/<n>'), BlogController::class, 'blogPage'];
         }
         if ($urls->tag('<tag>') !== null) {
-            $app->route((string) $urls->tag('<tag>'), BlogController::class, 'tag');
-            $app->route(Urls::join((string) $urls->tag('<tag>'), '/page/<n>'), BlogController::class, 'tagPage');
+            $t[] = [(string) $urls->tag('<tag>'), BlogController::class, 'tag'];
+            $t[] = [Urls::join((string) $urls->tag('<tag>'), '/page/<n>'), BlogController::class, 'tagPage'];
         }
         if ($urls->author('<id>') !== null) {
-            $app->route((string) $urls->author('<id>'), BlogController::class, 'author');
-            $app->route(Urls::join((string) $urls->author('<id>'), '/page/<n>'), BlogController::class, 'authorPage');
+            $t[] = [(string) $urls->author('<id>'), BlogController::class, 'author'];
+            $t[] = [Urls::join((string) $urls->author('<id>'), '/page/<n>'), BlogController::class, 'authorPage'];
         }
         if ($urls->docs() !== null) {
-            $app->route($urls->docs(), DocsController::class, 'index');
-            $app->route((string) $urls->docsSearch(), DocsController::class, 'search');
-            $app->route((string) $urls->doc('<section>', '<slug>'), DocsController::class, 'show');
+            $t[] = [$urls->docs(), DocsController::class, 'index'];
+            $t[] = [(string) $urls->docsSearch(), DocsController::class, 'search'];
+            $t[] = [(string) $urls->doc('<section>', '<slug>'), DocsController::class, 'show'];
         }
         if ($urls->search() !== null) {
-            $app->route($urls->search(), SearchController::class, 'index');
+            $t[] = [$urls->search(), SearchController::class, 'index'];
         }
         if ($urls->sitemap() !== null) {
-            $app->route($urls->sitemap(), SeoController::class, 'sitemap');
+            $t[] = [$urls->sitemap(), SeoController::class, 'sitemap'];
         }
         if ($urls->feed() !== null) {
-            $app->route($urls->feed(), SeoController::class, 'rss');
+            $t[] = [$urls->feed(), SeoController::class, 'rss'];
         }
         if ($urls->robots() !== null) {
-            $app->route($urls->robots(), SeoController::class, 'robots');
+            $t[] = [$urls->robots(), SeoController::class, 'robots'];
         }
         if ($urls->blogAtRoot()) {
-            $app->route((string) $urls->post('<slug>'), BlogController::class, 'show');
+            $t[] = [(string) $urls->post('<slug>'), BlogController::class, 'show'];
         }
         if ($urls->page('<slug>') !== null) {
-            $app->route($urls->page('<slug>'), PageController::class, 'show');
+            $t[] = [$urls->page('<slug>'), PageController::class, 'show'];
             // Deeper paths nothing else owns: only here so a stored redirect gets its lookup before the 404.
             // They exist only when this site owns the whole prefix; a host that keeps its own pages does
             // its own redirect lookup (see Redirects::response).
-            $app->route($urls->prefix() . '/<a>/<b>', MissController::class, 'any');
-            $app->route($urls->prefix() . '/<a>/<b>/<c>', MissController::class, 'any');
-            $app->route($urls->prefix() . '/<a>/<b>/<c>/<d>', MissController::class, 'any');
+            $t[] = [$urls->prefix() . '/<a>/<b>', MissController::class, 'any'];
+            $t[] = [$urls->prefix() . '/<a>/<b>/<c>', MissController::class, 'any'];
+            $t[] = [$urls->prefix() . '/<a>/<b>/<c>/<d>', MissController::class, 'any'];
         }
+        return $t;
     }
 
     /** @return array<string, mixed> */

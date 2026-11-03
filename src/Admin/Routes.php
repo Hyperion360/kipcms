@@ -62,37 +62,49 @@ final class Routes
 
     public static function register(App $app): void
     {
-        $app->route('/admin/cms', DashboardController::class, 'index');
-        $app->route('/admin/cms/posts', PostsController::class, 'index');
-        $app->route('/admin/cms/posts/new', PostsController::class, 'new');
-        $app->route('/admin/cms/posts/create', PostsController::class, 'create');
-        $app->route('/admin/cms/posts/edit/<file>', PostsController::class, 'edit');
-        $app->route('/admin/cms/posts/save/<file>', PostsController::class, 'save');
-        $app->route('/admin/cms/posts/publish/<file>', PostsController::class, 'publish');
-        $app->route('/admin/cms/posts/overwrite/<file>', PostsController::class, 'overwrite');
-        $app->route('/admin/cms/posts/schedule/<file>', PostsController::class, 'schedule');
-        $app->route('/admin/cms/posts/unpublish/<file>', PostsController::class, 'unpublish');
-        $app->route('/admin/cms/posts/history/<file>', PostsController::class, 'history');
-        $app->route('/admin/cms/posts/restore/<file>', PostsController::class, 'restore');
-        $app->route('/admin/cms/authors', AuthorsController::class, 'index');
-        $app->route('/admin/cms/authors/new', AuthorsController::class, 'new');
-        $app->route('/admin/cms/authors/create', AuthorsController::class, 'create');
-        $app->route('/admin/cms/authors/edit/<id>', AuthorsController::class, 'edit');
-        $app->route('/admin/cms/authors/update/<id>', AuthorsController::class, 'update');
-        $app->route('/admin/cms/authors/delete/<id>', AuthorsController::class, 'delete');
-        $app->route('/admin/cms/content', ContentController::class, 'index');
-        $app->route('/admin/cms/content/new', ContentController::class, 'new');
-        $app->route('/admin/cms/content/create', ContentController::class, 'create');
-        foreach (['edit', 'save', 'publish', 'schedule', 'overwrite', 'unpublish', 'history', 'restore'] as $action) {
-            $app->route("/admin/cms/content/$action/<dir>/<file>", ContentController::class, $action);
+        foreach (self::table() as [$pattern, $controller, $action]) {
+            $app->route($pattern, $controller, $action);
         }
-        $app->route('/admin/cms/settings', SettingsController::class, 'index');
-        $app->route('/admin/cms/settings/save', SettingsController::class, 'save');
-        $app->route('/admin/cms/media', MediaController::class, 'index');
-        $app->route('/admin/cms/media/upload', MediaController::class, 'upload');
-        $app->route('/admin/cms/media/alt', MediaController::class, 'alt');
-        $app->route('/admin/cms/members', MembersController::class, 'index');
-        $app->route('/admin/cms/members/export', MembersController::class, 'export');
-        $app->route('/admin/cms/performance', PerformanceController::class, 'index');
+    }
+
+    /**
+     * @return list<array{string, class-string, string}> pattern, controller, action
+     */
+    public static function table(): array
+    {
+        $t = [];
+        $t[] = ['/admin/cms', DashboardController::class, 'index'];
+        $t[] = ['/admin/cms/posts', PostsController::class, 'index'];
+        $t[] = ['/admin/cms/posts/new', PostsController::class, 'new'];
+        $t[] = ['/admin/cms/posts/create', PostsController::class, 'create'];
+        $t[] = ['/admin/cms/posts/edit/<file>', PostsController::class, 'edit'];
+        $t[] = ['/admin/cms/posts/save/<file>', PostsController::class, 'save'];
+        $t[] = ['/admin/cms/posts/publish/<file>', PostsController::class, 'publish'];
+        $t[] = ['/admin/cms/posts/overwrite/<file>', PostsController::class, 'overwrite'];
+        $t[] = ['/admin/cms/posts/schedule/<file>', PostsController::class, 'schedule'];
+        $t[] = ['/admin/cms/posts/unpublish/<file>', PostsController::class, 'unpublish'];
+        $t[] = ['/admin/cms/posts/history/<file>', PostsController::class, 'history'];
+        $t[] = ['/admin/cms/posts/restore/<file>', PostsController::class, 'restore'];
+        $t[] = ['/admin/cms/authors', AuthorsController::class, 'index'];
+        $t[] = ['/admin/cms/authors/new', AuthorsController::class, 'new'];
+        $t[] = ['/admin/cms/authors/create', AuthorsController::class, 'create'];
+        $t[] = ['/admin/cms/authors/edit/<id>', AuthorsController::class, 'edit'];
+        $t[] = ['/admin/cms/authors/update/<id>', AuthorsController::class, 'update'];
+        $t[] = ['/admin/cms/authors/delete/<id>', AuthorsController::class, 'delete'];
+        $t[] = ['/admin/cms/content', ContentController::class, 'index'];
+        $t[] = ['/admin/cms/content/new', ContentController::class, 'new'];
+        $t[] = ['/admin/cms/content/create', ContentController::class, 'create'];
+        foreach (['edit', 'save', 'publish', 'schedule', 'overwrite', 'unpublish', 'history', 'restore'] as $action) {
+            $t[] = ["/admin/cms/content/$action/<dir>/<file>", ContentController::class, $action];
+        }
+        $t[] = ['/admin/cms/settings', SettingsController::class, 'index'];
+        $t[] = ['/admin/cms/settings/save', SettingsController::class, 'save'];
+        $t[] = ['/admin/cms/media', MediaController::class, 'index'];
+        $t[] = ['/admin/cms/media/upload', MediaController::class, 'upload'];
+        $t[] = ['/admin/cms/media/alt', MediaController::class, 'alt'];
+        $t[] = ['/admin/cms/members', MembersController::class, 'index'];
+        $t[] = ['/admin/cms/members/export', MembersController::class, 'export'];
+        $t[] = ['/admin/cms/performance', PerformanceController::class, 'index'];
+        return $t;
     }
 }
