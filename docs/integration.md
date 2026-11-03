@@ -70,7 +70,8 @@ $config['cms'] = [
 - `routes`: one entry per surface: `home`, `blog`, `tag`, `author`, `docs`, `search`, `sitemap`, `feed`, `robots`, `stylesheet`, `members`, `events`, `pages`. Each is a path relative to the prefix, or `false` to switch the surface off. A surface that is off is not routed, not listed in the sitemap, not exported, and not linked from templates.
 - `views`: a directory of your own templates. A file there replaces the package template of the same name.
 - `layout`: see below.
-- `admin`: a callable that names the signed-in admin from your own session. See "Sessions and Sign-in".
+- `admin`: a callable that names the signed-in admin from your own session. See "Sessions and Sign-in". Set it to `false` to leave the admin out: no `/admin` routes and no `/auth/*` sign-in routes are registered, so those addresses answer with the same 404 page as any unknown path. Use it for a host that edits content as files and never needs the web admin.
+- `show_tags`: `false` hides the tag line on a post. By default the line shows each tag as a link, or as a plain chip when `routes.tag` is off. Tags still feed related posts and the index either way.
 - `runtime_dir` (an app config key, not a mount option): where lock files go. Defaults to the data directory.
 - `not_found`: set `false` to keep your own `notFound` handler. Then call `Redirects::response($request)` yourself if you want legacy redirects.
 

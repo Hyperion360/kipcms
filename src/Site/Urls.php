@@ -15,6 +15,7 @@ namespace Kip\Cms\Site;
  *           Keys: home, blog, tag, author, docs, search, sitemap, feed, robots, members, events,
  *           stylesheet (the package stylesheet), pages (the /<slug> catch-all for pages), auth (the /auth login, attempt and logout routes).
  *           Setting blog to "" puts the post list at the root and posts at /<slug>; that needs pages off.
+ *   show_tags  false hides the tag line on posts. Default true.
  *
  * A path that is null here is not mounted, so nothing may link to it.
  */
@@ -29,6 +30,7 @@ final class Urls
     /** @var array<string, string|null> absolute path per key; '' is the root */
     private array $paths = [];
     private readonly string $prefix;
+    private readonly bool $showTags;
 
     /** @param array<string, mixed> $options */
     public function __construct(array $options = [])
@@ -38,6 +40,11 @@ final class Urls
             throw new \InvalidArgumentException('cms prefix must be "" or a path like "/help" without a trailing slash');
         }
         $this->prefix = $prefix;
+        $showTags = $options['show_tags'] ?? true;
+        if (!is_bool($showTags)) {
+            throw new \InvalidArgumentException('cms show_tags must be true or false');
+        }
+        $this->showTags = $showTags;
         $routes = $options['routes'] ?? [];
         if (!is_array($routes)) {
             throw new \InvalidArgumentException('cms routes must be an array');
@@ -74,6 +81,12 @@ final class Urls
     {
         $cms = $config['cms'] ?? [];
         return new self(is_array($cms) ? $cms : []);
+    }
+
+    /** False hides the tag line on posts (the show_tags option), for a site that has no tag pages and wants no tag text either. */
+    public function showTags(): bool
+    {
+        return $this->showTags;
     }
 
     public function prefix(): string

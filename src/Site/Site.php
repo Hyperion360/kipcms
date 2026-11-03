@@ -76,7 +76,7 @@ final class Site
     }
 
     /**
-     * @param array<string, mixed> $options prefix, routes (see Urls), views (override template directory), admin (callable(Session): ?string that names the signed-in admin from the host's own session, see AdminCheck), layout (callable(array $page): string that wraps every content page, see Templates::page), not_found (false leaves the app's own notFound handler alone)
+     * @param array<string, mixed> $options prefix, routes (see Urls), views (override template directory), admin (callable(Session): ?string that names the signed-in admin from the host's own session, see AdminCheck; false registers no admin and no sign-in routes at all), show_tags (false hides the tag line on posts), layout (callable(array $page): string that wraps every content page, see Templates::page), not_found (false leaves the app's own notFound handler alone)
      */
     public static function mount(App $app, array $options = []): void
     {
@@ -85,8 +85,12 @@ final class Site
         $options += is_array($cms) ? $cms : [];
         $urls = new Urls($options);
         $admin = $options['admin'] ?? null;
+        $adminOff = $admin === false;
+        if ($adminOff) {
+            $admin = null;
+        }
         if ($admin !== null && !is_callable($admin)) {
-            throw new \InvalidArgumentException('The admin option must be a callable taking the Session and returning the admin email or null.');
+            throw new \InvalidArgumentException('The admin option must be a callable taking the Session and returning the admin email or null, or false to leave the admin out.');
         }
         $app->container->instance(\Kip\Cms\Admin\AdminCheck::class, new \Kip\Cms\Admin\AdminCheck($admin === null ? null : \Closure::fromCallable($admin)));
         $layout = $options['layout'] ?? null;
@@ -141,14 +145,16 @@ final class Site
         $app->container->instance(Saver::class, new Saver($pdo, new Indexer($pdo, $content, null, null, $urls), $purger, $revisions, $settings, $content, null, $urls, Locks::runtimeDir($config)));
 
         // Narrow patterns first, the catch-alls last.
-        if ($urls->authRoutes()) {
+        if ($urls->authRoutes() && !$adminOff) {
             $app->route($urls->login(), AuthController::class, 'login');
             $app->route($urls->attempt(), AuthController::class, 'attempt');
             $app->route($urls->logout(), AuthController::class, 'logout');
         }
-        AdminRoutes::register($app);
-        // Unknown admin addresses answer every routed verb like a real one does to a stranger (see Admin\Gate).
-        $app->route('/admin', MissController::class, 'bare');
+        if (!$adminOff) {
+            AdminRoutes::register($app);
+            // Unknown admin addresses answer every routed verb like a real one does to a stranger (see Admin\Gate).
+            $app->route('/admin', MissController::class, 'bare');
+        }
         if ($urls->stylesheet() !== null) {
             $app->route($urls->stylesheet(), StylesheetController::class, 'css');
         }

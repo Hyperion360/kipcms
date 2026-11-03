@@ -5,7 +5,7 @@
 <?= $this->render('_byline', ['p' => $post, 'urls' => $urls]) ?>
     </header>
     <div class="entry-body"><?= $post['html'] ?></div>
-<?php if ($post['tags'] !== []): ?>
+<?php if ($post['tags'] !== [] && $urls->showTags()): ?>
     <p class="tags"><span class="tags-label">Tags</span>
 <?php foreach ($post['tags'] as $t): ?>
 <?php if ($urls->tag($t) !== null): ?>
