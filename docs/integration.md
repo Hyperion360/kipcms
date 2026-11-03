@@ -103,6 +103,7 @@ The callable gets one array and returns the whole document as a string:
 | Key | What it holds |
 |---|---|
 | `title` | The full page title, such as `Alpha | My Site`. |
+| `title_parts` | The title in two pieces, `['page' => 'Alpha', 'site' => 'My Site']`, so a host that adds its own brand need not strip a suffix. `page` is empty on pages whose title is only the site name, such as the home page and the post list. |
 | `head` | The SEO tags (description, canonical, social tags, JSON-LD) as HTML. Print it inside `<head>`. |
 | `body` | The page content as HTML. Print it as is. |
 | `nav` | A list of `label`, `href` and `current` for each mounted section. |

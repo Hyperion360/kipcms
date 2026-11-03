@@ -29,7 +29,7 @@ final class Templates
 
     /**
      * Renders a full page: the template's body, wrapped by the host's layout callable when one is
-     * set, otherwise by the package layout. The callable gets one array: title (the full title),
+     * set, otherwise by the package layout. The callable gets one array: title (the full title), title_parts (page and site: the page title and the site name apart, with an empty page on list pages whose title is only the site name),
      * head (the SEO tags, ready to print), body (the page content, ready to print), nav (list of
      * label, href, current), site (the site name), lang, path (the request path), beacon (the
      * analytics script tag or ''), urls (the Urls map), and stylesheet (the versioned address of the package stylesheet, or '' when it is off). It returns the whole document.
@@ -41,6 +41,7 @@ final class Templates
         $body = $this->view->render($template, $data);
         $page = [
             'title' => (string) ($data['title'] ?? ''),
+            'title_parts' => ['page' => (string) ($data['title_parts']['page'] ?? ''), 'site' => (string) ($data['title_parts']['site'] ?? ($data['site'] ?? ''))],
             'head' => (string) ($data['head'] ?? ''),
             'body' => $body,
             'nav' => $data['nav'] ?? [],

@@ -34,6 +34,24 @@ final class LayoutHookTest extends TestCase
         return new TestClient($app);
     }
 
+    public function testThePageArrayCarriesThePageTitleAndSiteNameSeparately(): void
+    {
+        $seen = [];
+        $c = $this->client(['layout' => static function (array $page) use (&$seen): string {
+            $seen[$page['path']] = $page;
+            return '<html><body>' . $page['body'] . '</body></html>';
+        }]);
+        $expect = ['/blog/alpha' => 'Alpha', '/blog' => '', '/' => '', '/about' => 'About', '/tag/cms' => 'Tag: cms',
+            '/search' => 'Search', '/docs/guide/install' => 'Install', '/nope-nope' => 'Not Found'];
+        foreach ($expect as $path => $pageTitle) {
+            $c->get($path);
+            self::assertArrayHasKey($path, $seen, $path);
+            $p = $seen[$path];
+            self::assertSame(['page' => $pageTitle, 'site' => 'Demo Site'], $p['title_parts'], $path);
+            self::assertSame($pageTitle === '' ? 'Demo Site' : "$pageTitle | Demo Site", $p['title'], "$path keeps the joined title");
+        }
+    }
+
     public function testHostLayoutWrapsEveryContentPage(): void
     {
         $seen = [];
@@ -63,7 +81,7 @@ final class LayoutHookTest extends TestCase
         self::assertStringContainsString('<a href="/docs">Docs</a>', $post);
         self::assertStringNotContainsString('<script src', $post, 'no script unless analytics is on');
         $last = $seen[0];
-        foreach (['title', 'head', 'body', 'nav', 'site', 'lang', 'path', 'beacon', 'urls', 'stylesheet'] as $key) {
+        foreach (['title', 'title_parts', 'head', 'body', 'nav', 'site', 'lang', 'path', 'beacon', 'urls', 'stylesheet'] as $key) {
             self::assertArrayHasKey($key, $last);
         }
     }

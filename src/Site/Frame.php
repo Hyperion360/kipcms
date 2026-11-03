@@ -26,6 +26,7 @@ final class Frame
         $site = $this->settings->name();
         return $extra + [
             'title' => $title === '' ? $site : $title . ' | ' . $site,
+            'title_parts' => ['page' => $title, 'site' => $site],
             'site' => $site,
             'lang' => $this->settings->language(),
             'head' => $seo === null ? $this->head->notFound() : $this->head->block($seo),
