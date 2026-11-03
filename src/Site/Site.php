@@ -37,6 +37,45 @@ use Kip\Cms\Validator;
 final class Site
 {
     /**
+     * The whole front controller in one call: prepares the folders, builds the app with a
+     * persistent lazy session, and mounts the site. Use it when the app is only the CMS; a host
+     * that builds its own App calls prepare() before `new App` and mount() after.
+     *
+     * @param array<string, mixed> $config the app config
+     * @param array<string, mixed> $options the same options as mount()
+     */
+    public static function boot(array $config, \Kip\Http\Request $request, array $options = []): App
+    {
+        self::prepare($config);
+        $app = new App($config, Sessions::lazy($config, $request->secure));
+        self::mount($app, $options);
+        return $app;
+    }
+
+    /**
+     * Creates what the app needs on disk before `new App($config)` opens its databases: `data_dir`
+     * and the folder of each SQLite file named by `db`, `cache_db` and `log_db`. It does nothing
+     * for folders that exist, so it is safe on every request.
+     *
+     * @param array<string, mixed> $config the app config
+     */
+    public static function prepare(array $config): void
+    {
+        $dirs = [(string) ($config['data_dir'] ?? '')];
+        foreach (['db', 'cache_db', 'log_db'] as $key) {
+            $dsn = is_array($config[$key] ?? null) ? (string) ($config[$key]['dsn'] ?? '') : '';
+            if (str_starts_with($dsn, 'sqlite:') && !str_starts_with($dsn, 'sqlite::memory:') && $dsn !== 'sqlite:') {
+                $dirs[] = dirname(substr($dsn, strlen('sqlite:')));
+            }
+        }
+        foreach ($dirs as $dir) {
+            if ($dir !== '' && !is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+                throw new \RuntimeException("Cannot create the folder $dir; make its parent writable.");
+            }
+        }
+    }
+
+    /**
      * @param array<string, mixed> $options prefix, routes (see Urls), views (override template directory), admin (callable(Session): ?string that names the signed-in admin from the host's own session, see AdminCheck), layout (callable(array $page): string that wraps every content page, see Templates::page), not_found (false leaves the app's own notFound handler alone)
      */
     public static function mount(App $app, array $options = []): void
@@ -55,10 +94,8 @@ final class Site
             throw new \InvalidArgumentException('The layout option must be a callable taking the page array and returning the document.');
         }
         $app->container->instance(Urls::class, $urls);
+        self::prepare($config);
         $dataDir = (string) ($config['data_dir'] ?? '');
-        if ($dataDir !== '' && !is_dir($dataDir)) {
-            mkdir($dataDir, 0775, true);
-        }
         $pdo = ContentDb::open(substr((string) $config['db']['dsn'], strlen('sqlite:')));
         ContentDb::migrate($pdo);
 

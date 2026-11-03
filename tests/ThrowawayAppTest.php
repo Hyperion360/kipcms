@@ -38,9 +38,13 @@ final class ThrowawayAppTest extends TestCase
         file_put_contents($app . '/public/index.php', $m[1]);
         $config = $this->fx->config();
         unset($config['media_mover'], $config['app_dir']);
+        // A fresh checkout: nothing under var/ exists yet, so the front controller must create it.
+        $config['data_dir'] = $app . '/var/data';
+        $config['db'] = ['dsn' => 'sqlite:' . $app . '/var/data/cms.sqlite'];
+        $config['cache_db'] = ['dsn' => 'sqlite:' . $app . '/var/data/cache.sqlite', 'ttl_seconds' => 86400, 'max_pages' => 500];
+        $config['media_dir'] = $app . '/var/data/media';
         $config['cms'] = ['base_url' => 'https://example.test'];
         file_put_contents($app . '/config.php', '<?php return ' . var_export($config, true) . ';');
-        $this->fx->reindex();
 
         $this->server = proc_open(
             [PHP_BINARY, '-S', '127.0.0.1:' . self::PORT, '-t', $app . '/public', $app . '/public/index.php'],
@@ -80,11 +84,19 @@ final class ThrowawayAppTest extends TestCase
 
     public function testTheDocumentedFrontControllerServesTheSite(): void
     {
+        // First request on a fresh checkout: no data folder, no index yet. It must serve, not die.
+        self::assertSame(200, $this->get('/auth/login')[0]);
+        self::assertDirectoryExists($this->fx->root . '/app/var/data', 'the front controller created the data directory');
+        self::assertSame(404, $this->get('/blog/alpha')[0], 'nothing is indexed yet');
+
+        $config = require $this->fx->root . '/app/config.php';
+        $out = fopen('php://memory', 'w+');
+        self::assertSame(0, \Kip\Cms\Site\Console::run(['kipcms', 'cms:reindex'], $config, static fn(array $c): \Kip\App => throw new \LogicException('no boot'), __FILE__, $out, $out));
+
         [$status, $body] = $this->get('/blog/alpha');
         self::assertSame(200, $status);
         self::assertStringContainsString('Alpha', $body);
         self::assertSame(200, $this->get('/sitemap.xml')[0]);
         self::assertSame(404, $this->get('/admin/cms')[0], 'the admin looks like a missing page to a visitor');
-        self::assertSame(200, $this->get('/auth/login')[0]);
     }
 }

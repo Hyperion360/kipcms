@@ -45,10 +45,11 @@ require __DIR__ . '/../vendor/autoload.php';
 $config = require __DIR__ . '/../config.php';
 
 $request = Kip\Http\Request::fromGlobals();
-$app = new Kip\App($config, Kip\Cms\Site\Sessions::lazy($config, $request->secure));
-Kip\Cms\Site\Site::mount($app);
+$app = Kip\Cms\Site\Site::boot($config, $request);
 $app->handle($request)->send();
 ```
+
+`Site::boot($config, $request, $options = [])` creates `data_dir` (and the folder of each SQLite file in `db`, `cache_db` and `log_db`) when it is missing, builds the `App` with a persistent session, and mounts the site. That order matters: the framework opens `db` when you write `new App($config)`, so on a fresh checkout the folder has to exist first. A host that builds its own `App` calls `Site::prepare($config)` before `new App` and `Site::mount($app)` after.
 
 The config needs `db` (`['dsn' => 'sqlite:/path/cms.sqlite']`), `content_dir`, `data_dir` and `media_dir`. Add `cache_db` for the page cache, and `cms.base_url` (or the Base URL setting in the admin): the sitemap, feed and canonical links need an absolute address, and the sitemap and feed answer 404 until one is set. `demo/config.php` is a complete example. `app_dir` is only needed for `schedule:run` and as the default place `cms:build` writes `dist/`; without it pass `--out=DIR`. Then run `vendor/bin/kipcms cms:reindex` and `vendor/bin/kipcms user:create`.
 
@@ -115,10 +116,11 @@ Error pages, search, docs, the members form and the 404 page all go through the 
 
 ## Sessions and Sign-in
 
-Pass a persistent session or the login is forgotten on the next request:
+`Site::boot` already passes a persistent session. A host that builds its own `App` must pass one too, or the login is forgotten on the next request:
 
 ```php
 $request = Kip\Http\Request::fromGlobals();
+Site::prepare($config);
 $app = new App($config, Kip\Cms\Site\Sessions::lazy($config, $request->secure));
 Site::mount($app);
 ```
