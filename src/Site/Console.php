@@ -434,7 +434,7 @@ final class Console
             } else {
                 $out = ($flags['out'] ?? '') !== '' ? $flags['out'] : (isset($config['app_dir']) ? dirname((string) $config['app_dir']) . '/dist' : '');
                 if ($out === '') {
-                    fwrite($this->err, "Pass --out=DIR, or set app_dir in the config so the build can default to dist/ beside it.\n");
+                    fwrite($this->err, "Pass --out=DIR, or set app_dir in the config so the build can default to dist/ beside it. A public folder is copied only when public_dir is set in the config or --assets=DIR is passed.\n");
                     return 2;
                 }
                 $destination = new \Kip\Cms\Export\LocalDestination($out, $pruneKeep);

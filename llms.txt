@@ -5,7 +5,7 @@
 ## Start here
 
 - [README](README.md): what KipCMS is and how to run the demo.
-- [Mount in an existing Kip app](docs/integration.md): composer install, `Site::mount`, mount prefix and routes, layout hook, sessions and admin check, `vendor/bin/kipcms`.
+- [Mount in an existing Kip app](docs/integration.md): composer install, `Site::mount`, `Site::boot`, mount prefix and routes, `admin => false`, `show_tags`, layout hook (with `title_parts`), `Site::routes`, sessions and admin check, `vendor/bin/kipcms`.
 - [Agent quickstart](docs/agent-quickstart.md): build a site by writing files and reading reindex output.
 - [File format reference](docs/file-format.md): every frontmatter key and publish gate code.
 
@@ -72,6 +72,7 @@ Author keys: name, bio, url, avatar, same_as (list).
 Settings keys: name, description, base_url, org_type (Organization | Person), org_name, timezone, logo, same_as, analytics (true only).
 Reserved page slugs: blog, tag, author, docs, search, admin, sitemap.xml, rss.xml, robots.txt.
 Unknown keys are preserved.
+Body Markdown: paragraphs, headings, lists, links, emphasis, blockquotes, code, images, rules and pipe tables (alignment row with colons; alignment becomes a class on each cell).
 
 Publish gate codes: KIP_E_TYPE_INVALID, KIP_E_STATUS_INVALID, KIP_E_TITLE_REQUIRED, KIP_E_TITLE_LENGTH, KIP_E_SLUG_FORMAT, KIP_E_SLUG_REQUIRED, KIP_E_SLUG_RESERVED, KIP_E_SLUG_COLLISION, KIP_E_PUBLISHED_AT_REQUIRED, KIP_E_PUBLISHED_AT_FORMAT, KIP_E_PUBLISHED_AT_PAST, KIP_E_PUBLISHED_AT_TIMEZONE, KIP_E_SUMMARY_REQUIRED, KIP_E_SUMMARY_LENGTH, KIP_E_AUTHOR_REQUIRED, KIP_E_AUTHOR_UNKNOWN, KIP_E_TAG_FORMAT, KIP_E_TAG_DUPLICATE, KIP_E_TAGS_MAX, KIP_E_OG_IMAGE_MISSING, KIP_E_DOCS_SECTION_REQUIRED, KIP_E_DOCS_SECTION_FORMAT, KIP_E_DOCS_ORDER_REQUIRED, KIP_E_CANONICAL_URL, KIP_E_NOINDEX_TYPE, KIP_E_FIELD_TYPE. Drafts are exempt from the title, summary, author, og_image, and date rules.
 
