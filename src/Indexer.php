@@ -401,50 +401,14 @@ final class Indexer
         return null;
     }
 
-    /**
-     * Works out each post's related posts again, but only when this pass changed a row that could
-     * move them. The three newest other published posts that share any tag, newest first with the
-     * path breaking ties. Only the four newest posts of each tag can ever be among them (one of the
-     * four may be the post itself), so this reads each tag's short list, never every post of a tag.
-     */
+    /** Works out each post's related posts again, but only when this pass changed a row that could move them. */
     private function refreshRelated(): void
     {
         if (!$this->relatedDirty) {
             return;
         }
         $this->relatedDirty = false;
-        $this->db->exec('DELETE FROM content_related');
-        $rows = $this->db->query("SELECT t.tag, t.path, ci.slug, ci.title, ci.published_at_utc
-                                    FROM content_tags t JOIN content_index ci ON ci.path = t.path
-                                   WHERE ci.type = 'post' AND ci.status = 'published'
-                                   ORDER BY ci.published_at_utc DESC, ci.path")->fetchAll(\PDO::FETCH_NUM);
-        /** @var array<string, list<array{string, string, string, string}>> $newest tag => its four newest posts, in order */
-        $newest = [];
-        /** @var array<string, list<string>> $tagsOf path => tags */
-        $tagsOf = [];
-        $order = [];
-        foreach ($rows as [$tag, $path, $slug, $title, $at]) {
-            $tagsOf[$path][] = $tag;
-            $order[$path] = $order[$path] ?? count($order);
-            if (count($newest[$tag] ?? []) < 4) {
-                $newest[$tag][] = [$path, $slug, $title, $at];
-            }
-        }
-        $ins = $this->db->prepare('INSERT INTO content_related (path, rank, slug, title) VALUES (?, ?, ?, ?)');
-        foreach ($tagsOf as $path => $tags) {
-            $cand = [];
-            foreach ($tags as $tag) {
-                foreach ($newest[$tag] as $c) {
-                    if ($c[0] !== $path) {
-                        $cand[$c[0]] = $c;
-                    }
-                }
-            }
-            usort($cand, static fn(array $a, array $b): int => [$b[3], $a[0]] <=> [$a[3], $b[0]]);
-            foreach (array_slice($cand, 0, Query::RELATED) as $rank => $c) {
-                $ins->execute([$path, $rank, $c[1], $c[2]]);
-            }
-        }
+        Related::refresh($this->db);
     }
 
     private function writeContent(string $rel, Document $d, string $type, string $status, string $slug, string $hash, int $mtime, int $size, string $now): void

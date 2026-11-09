@@ -134,7 +134,7 @@ final class RelatedPostsTest extends TestCase
         self::assertStringNotContainsString('TEMP B-TREE', $plan);
     }
 
-    public function testAnOlderDatabaseGetsTheNewIndexesAndRelatedRowsOnItsNextScan(): void
+    public function testAnOlderDatabaseGetsTheNewIndexesAndRelatedRowsAsSoonAsItIsMigrated(): void
     {
         $db = $this->fx->pdo();
         $db->exec('DROP INDEX idx_content_feed');
@@ -143,7 +143,7 @@ final class RelatedPostsTest extends TestCase
         ContentDb::migrate($db);
         $cols = array_column($db->query('PRAGMA index_info(idx_content_feed)')->fetchAll(), 'name');
         self::assertSame('path', end($cols));
-        $this->fx->indexer()->scanChanged();
+        // No scan in between: a build reads the index straight after the upgrade.
         self::assertSame($this->reference(), $this->stored());
     }
 }

@@ -71,7 +71,7 @@ final class BuildWithoutAppDirTest extends TestCase
         $one = $this->fx->root . '/one';
         $many = $this->fx->root . '/many';
         $run('1', $one);
-        $run('auto', $many);
+        $run('2', $many);
         $snapshot = static function (string $dir): array {
             $files = [];
             foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)) as $f) {

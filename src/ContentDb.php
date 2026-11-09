@@ -58,8 +58,8 @@ final class ContentDb
         $hadContent = $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'content_index'")->fetchColumn() !== false;
         $db->exec(self::SCHEMA);
         if ($hadContent && !$hadRelated) {
-            // A database made before related posts were stored: blank the stamps so the next scan re-reads every file and fills them in.
-            $db->exec("UPDATE content_index SET file_hash = '', file_mtime = 0");
+            // A database made before related posts were stored: fill them in now, since a build reads the index without scanning first.
+            Related::refresh($db);
         }
         self::upgrade($db);
         $db->exec("CREATE VIRTUAL TABLE IF NOT EXISTS content_search USING $ftsModule(title, summary, body)");

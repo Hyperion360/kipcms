@@ -30,6 +30,7 @@ final class WorkersTest extends TestCase
     public function testResultsComeBackInWorkerOrderWhateverOrderTheyFinish(): void
     {
         $code = '$o = array_pop($argv); $w = explode("/", explode("=", $argv[count($argv) - 1])[1]); '
+            . 'if ($w[0] === "0") { usleep(300000); } '
             . 'file_put_contents(substr($o, strlen("--worker-out=")), serialize(["files" => [], "digest" => "", "warnings" => [(int) $w[0] => "from " . $w[0]]]));';
         $parts = (new Workers([PHP_BINARY, '-r', $code, '--'], 3))->run();
         self::assertSame([[0 => 'from 0'], [1 => 'from 1'], [2 => 'from 2']], array_column($parts, 'warnings'));
