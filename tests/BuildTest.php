@@ -396,11 +396,11 @@ final class BuildTest extends TestCase
     }
 
     /** @return array{0: int, 1: string} */
-    private function kip(string $args): array
+    private function kip(string $args, string $phpFlags = ''): array
     {
         $env = 'KIP_DATA_DIR=' . escapeshellarg($this->fx->data) . ' KIP_CONTENT_DIR=' . escapeshellarg($this->fx->content)
             . ' KIP_S3_ACCESS_KEY_ID= KIP_S3_SECRET_ACCESS_KEY= AWS_ACCESS_KEY_ID= AWS_SECRET_ACCESS_KEY= KIP_ORIGIN=';
-        exec($env . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/demo/bin/kip') . ' ' . $args . ' 2>&1', $out, $code);
+        exec($env . ' ' . escapeshellarg(PHP_BINARY) . ' ' . $phpFlags . ' ' . escapeshellarg(dirname(__DIR__) . '/demo/bin/kip') . ' ' . $args . ' 2>&1', $out, $code);
         return [$code, implode("\n", $out)];
     }
 
@@ -463,6 +463,49 @@ final class BuildTest extends TestCase
         [, $outMany] = $this->kip('cms:build --jobs=4 --out=' . escapeshellarg($many));
         self::assertStringContainsString('Note: ', $outOne, 'the fixture must produce at least one warning for this test to mean anything');
         self::assertSame($outOne, str_replace($many, $one, $outMany));
+    }
+
+    public function testJobsWithoutProcOpenFallsBackToOneProcessWithANote(): void
+    {
+        $one = $this->fx->root . '/one';
+        $many = $this->fx->root . '/many';
+        [$code, $out] = $this->kip('cms:build --out=' . escapeshellarg($one));
+        self::assertSame(0, $code, $out);
+        [$code, $out] = $this->kip('cms:build --jobs=3 --out=' . escapeshellarg($many), '-d disable_functions=proc_open');
+        self::assertSame(0, $code, $out);
+        self::assertStringContainsString('Note: --jobs needs proc_open', $out);
+        self::assertSame($this->snapshot($one), $this->snapshot($many));
+    }
+
+    public function testJobsWithPruneDeletesTheSameFilesAsOneProcessAndDryRunDeletesNothing(): void
+    {
+        $one = $this->fx->root . '/one';
+        $many = $this->fx->root . '/many';
+        foreach ([$one, $many] as $dir) {
+            [$code, $out] = $this->kip('cms:build --out=' . escapeshellarg($dir));
+            self::assertSame(0, $code, $out);
+            file_put_contents($dir . '/stale.html', 'old');
+        }
+        [$code, $out] = $this->kip('cms:build --jobs=3 --dry-run --prune --out=' . escapeshellarg($many));
+        self::assertSame(0, $code, $out);
+        self::assertStringContainsString('stale.html', $out);
+        self::assertFileExists($many . '/stale.html', 'a dry run deletes nothing');
+        [$code, $out] = $this->kip('cms:build --prune --out=' . escapeshellarg($one));
+        self::assertSame(0, $code, $out);
+        [$code, $out] = $this->kip('cms:build --jobs=3 --prune --out=' . escapeshellarg($many));
+        self::assertSame(0, $code, $out);
+        self::assertFileDoesNotExist($many . '/stale.html');
+        self::assertSame($this->snapshot($one), $this->snapshot($many));
+    }
+
+    public function testAWorkerThatSawDifferentContentFailsTheBuild(): void
+    {
+        $exporter = $this->exporter();
+        $code = '$o = array_pop($argv); file_put_contents(substr($o, strlen("--worker-out=")), serialize(["files" => [], "warnings" => [], "digest" => "not-this-build"]));';
+        $exporter->useWorkers(new \Kip\Cms\Export\Workers([PHP_BINARY, '-r', $code, '--'], 2));
+        $this->expectException(\Kip\Cms\Export\BuildException::class);
+        $this->expectExceptionMessage('KIP_E_BUILD_WORKERS: a worker saw different content');
+        $exporter->render($exporter->enumerate());
     }
 
     public function testTheCliRejectsBadJobsAndWorkerFlags(): void
