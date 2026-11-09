@@ -18,6 +18,26 @@ final class Related
      */
     public static function refresh(\PDO $db): void
     {
+        // Own the transaction when the caller has none, so a crash cannot leave half the table and the inserts share one disk sync.
+        $own = !$db->inTransaction();
+        if ($own) {
+            $db->exec('BEGIN IMMEDIATE');
+        }
+        try {
+            self::rewrite($db);
+        } catch (\Throwable $e) {
+            if ($own) {
+                $db->exec('ROLLBACK');
+            }
+            throw $e;
+        }
+        if ($own) {
+            $db->exec('COMMIT');
+        }
+    }
+
+    private static function rewrite(\PDO $db): void
+    {
         $db->exec('DELETE FROM content_related');
         $rows = $db->query("SELECT t.tag, t.path, ci.slug, ci.title, ci.published_at_utc
                               FROM content_tags t JOIN content_index ci ON ci.path = t.path
