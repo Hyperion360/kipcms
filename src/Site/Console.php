@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Kip\Cms\Site;
 
+use Kip\Cms\Export\Workers;
 use Kip\Cms\Maintenance;
 use Kip\Cms\Tick;
 
@@ -431,8 +432,8 @@ final class Console
                 }
                 return 0;
             }
-            $jobs = ($flags['jobs'] ?? '1') === 'auto' ? \Kip\Cms\Export\Workers::cpuCount() : (int) ($flags['jobs'] ?? 1);
-            if ($jobs > 1 && !\Kip\Cms\Export\Workers::available()) {
+            $jobs = ($flags['jobs'] ?? '1') === 'auto' ? Workers::cpuCount() : (int) ($flags['jobs'] ?? 1);
+            if ($jobs > 1 && !Workers::available()) {
                 fwrite($this->err, "Note: --jobs needs proc_open, which this PHP has disabled, so the build runs in one process.\n");
                 $jobs = 1;
             }
@@ -446,7 +447,7 @@ final class Console
                         $command[] = "--$f";
                     }
                 }
-                $exporter->useWorkers(new \Kip\Cms\Export\Workers($command, $jobs, $this->configFile === null ? null : ['KIP_CONFIG' => $this->configFile]));
+                $exporter->useWorkers(new Workers($command, $jobs, $this->configFile === null ? null : ['KIP_CONFIG' => $this->configFile]));
             }
             if ($toS3) {
                 $key = (string) (getenv('KIP_S3_ACCESS_KEY_ID') ?: getenv('AWS_ACCESS_KEY_ID'));
