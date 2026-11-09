@@ -50,7 +50,7 @@ final class Cli
             Site::mount($app);
             return $app;
         };
-        return Console::run($args, $config, $boot, $script, $out, $stderr, $in);
+        return Console::run($args, $config, $boot, $script, $out, $stderr, $in, $file);
     }
 
     private static function absolute(string $path, string $cwd): string

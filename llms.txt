@@ -39,7 +39,7 @@ Commands (run from demo/):
     php bin/kip cms:validate       reindex, print every validation problem, exit 1 if any
     php bin/kip cms:sitemap        print the sitemap URL count, clear cached pages
     php bin/kip cms:redirect <from> <to> [--status=301] [--reason=text]
-    php bin/kip cms:build [--out=dist] [--origin=URL] [--s3-bucket=NAME --s3-endpoint=URL] [--prune] [--dry-run] [--alias-pages] [--client-search]
+    php bin/kip cms:build [--out=dist] [--origin=URL] [--s3-bucket=NAME --s3-endpoint=URL] [--prune] [--dry-run] [--alias-pages] [--client-search] [--jobs=N|auto]
     php bin/kip user:create <email> [--admin]   password read from the first line of stdin (a second argument still works but lands in shell history)
 
 Frontmatter keys (grammar: `key: value`, inline lists `[a, b]`, one nesting level, no multi-line blocks, anchors, tags, inline maps, tabs, or duplicate keys):

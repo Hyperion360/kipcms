@@ -24,10 +24,11 @@ final class Console
      * @param resource|null $out where normal output goes (default STDOUT); a test passes a php://memory stream
      * @param resource|null $err where notes and errors go (default STDERR)
      * @param resource|null $in where cms:redirect --stdin and user:create read from (default STDIN)
+     * @param string|null $configFile the config file the caller loaded, passed on to build workers so they read the same one
      */
-    public static function run(array $argv, array $config, \Closure $boot, string $script, $out = null, $err = null, $in = null): int
+    public static function run(array $argv, array $config, \Closure $boot, string $script, $out = null, $err = null, $in = null, ?string $configFile = null): int
     {
-        return (new self($out ?? STDOUT, $err ?? STDERR, $in ?? STDIN))->dispatch($argv, $config, $boot, $script);
+        return (new self($out ?? STDOUT, $err ?? STDERR, $in ?? STDIN, $configFile))->dispatch($argv, $config, $boot, $script);
     }
 
     /**
@@ -35,7 +36,7 @@ final class Console
      * @param resource $err
      * @param resource $in
      */
-    private function __construct(private $out, private $err, private $in)
+    private function __construct(private $out, private $err, private $in, private readonly ?string $configFile = null)
     {
     }
 
@@ -393,16 +394,19 @@ final class Console
             }
             $flags[$k] = $v;
         }
-        $usage = "Usage: php bin/kip cms:build [--out=DIR] [--origin=https://origin.example.com] [--assets=DIR] [--prune [--prune-keep=PATH ...]] [--dry-run] [--alias-pages] [--client-search]\n"
+        $usage = "Usage: php bin/kip cms:build [--out=DIR] [--origin=https://origin.example.com] [--assets=DIR] [--prune [--prune-keep=PATH ...]] [--dry-run] [--alias-pages] [--client-search] [--jobs=N|auto]\n"
             . "       php bin/kip cms:build --s3-bucket=NAME --s3-endpoint=https://... [--s3-region=us-east-1] [--s3-prefix=P] [--s3-virtual-host] [--origin=URL]\n"
             . "S3 credentials: set KIP_S3_ACCESS_KEY_ID and KIP_S3_SECRET_ACCESS_KEY in the environment (never on the command line).\n";
-        $known = ['out', 'origin', 'assets', 's3-bucket', 's3-endpoint', 's3-region', 's3-prefix', 's3-virtual-host', 'prune', 'prune-keep', 'dry-run', 'alias-pages', 'client-search'];
+        $known = ['out', 'origin', 'assets', 's3-bucket', 's3-endpoint', 's3-region', 's3-prefix', 's3-virtual-host', 'prune', 'prune-keep', 'dry-run', 'alias-pages', 'client-search', 'jobs', 'worker', 'worker-out'];
         $toS3 = array_key_exists('s3-bucket', $flags) || array_key_exists('s3-endpoint', $flags);
         if (array_diff_key($flags, array_flip($known)) !== []
             || ($toS3 && (($flags['s3-bucket'] ?? '') === '' || ($flags['s3-endpoint'] ?? '') === '' || array_key_exists('out', $flags)))
             || (!$toS3 && array_intersect_key($flags, array_flip(['s3-region', 's3-prefix', 's3-virtual-host'])) !== [])
             || ($pruneKeep !== [] && (!(array_key_exists('prune', $flags) || array_key_exists('dry-run', $flags)) || $toS3 || in_array('', $pruneKeep, true)))
             || (($flags['prune'] ?? '') !== '' || ($flags['dry-run'] ?? '') !== '' || ($flags['alias-pages'] ?? '') !== '' || ($flags['client-search'] ?? '') !== '')
+            || (array_key_exists('jobs', $flags) && preg_match('/^([1-9][0-9]{0,2}|auto)$/D', $flags['jobs']) !== 1)
+            || (array_key_exists('worker', $flags) !== array_key_exists('worker-out', $flags))
+            || (array_key_exists('worker', $flags) && (preg_match('#^\d+/[1-9]\d*$#D', $flags['worker']) !== 1 || $flags['worker-out'] === '' || array_key_exists('jobs', $flags)))
         ) {
             fwrite($this->err, $usage);
             return 2;
@@ -413,6 +417,37 @@ final class Console
         $assets = (string) ($flags['assets'] ?? ($config['public_dir'] ?? (isset($config['app_dir']) ? dirname((string) $config['app_dir']) . '/public' : '')));
         try {
             $exporter = \Kip\Cms\Exporter::fromApp($boot($buildConfig), $origin, $assets, array_key_exists('alias-pages', $flags), array_key_exists('client-search', $flags));
+            if (array_key_exists('worker', $flags)) {
+                // An internal re-run started by --jobs: render this worker's share of the pages and hand it back through a file.
+                [$shard, $of] = array_map('intval', explode('/', $flags['worker']));
+                if ($shard >= $of) {
+                    fwrite($this->err, $usage);
+                    return 2;
+                }
+                $part = $exporter->renderShard($exporter->enumerate(), $shard, $of);
+                if (file_put_contents($flags['worker-out'], serialize($part)) === false) {
+                    fwrite($this->err, "Build failed: KIP_E_BUILD_WRITE: cannot write {$flags['worker-out']}.\n");
+                    return 1;
+                }
+                return 0;
+            }
+            $jobs = ($flags['jobs'] ?? '1') === 'auto' ? \Kip\Cms\Export\Workers::cpuCount() : (int) ($flags['jobs'] ?? 1);
+            if ($jobs > 1 && !\Kip\Cms\Export\Workers::available()) {
+                fwrite($this->err, "Note: --jobs needs proc_open, which this PHP has disabled, so the build runs in one process.\n");
+                $jobs = 1;
+            }
+            if ($jobs > 1) {
+                $command = [PHP_BINARY, $script, 'cms:build', '--assets=' . $assets];
+                if ($origin !== '') {
+                    $command[] = '--origin=' . $origin;
+                }
+                foreach (['alias-pages', 'client-search'] as $f) {
+                    if (array_key_exists($f, $flags)) {
+                        $command[] = "--$f";
+                    }
+                }
+                $exporter->useWorkers(new \Kip\Cms\Export\Workers($command, $jobs, $this->configFile === null ? null : ['KIP_CONFIG' => $this->configFile]));
+            }
             if ($toS3) {
                 $key = (string) (getenv('KIP_S3_ACCESS_KEY_ID') ?: getenv('AWS_ACCESS_KEY_ID'));
                 $secret = (string) (getenv('KIP_S3_SECRET_ACCESS_KEY') ?: getenv('AWS_SECRET_ACCESS_KEY'));

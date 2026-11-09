@@ -11,6 +11,7 @@ use Kip\Cms\Export\Destination;
 use Kip\Cms\Export\Fallbacks;
 use Kip\Cms\Export\File;
 use Kip\Cms\Export\Page;
+use Kip\Cms\Export\Workers;
 use Kip\Cms\Site\Urls;
 use Kip\Http\Request;
 use Kip\Session;
@@ -42,6 +43,7 @@ final class Exporter
     private readonly Urls $urls;
     /** @var list<string> */
     private array $warnings = [];
+    private ?Workers $workers = null;
 
     /**
      * @param \Closure(string, array<string, string>): array{status: int, body: string} $render one GET through the kernel
@@ -228,21 +230,25 @@ final class Exporter
     {
         $this->warnings = [];
         $files = [];
-        foreach ($pages as $p) {
-            $r = ($this->render)($p->request(), $p->query);
-            if ($r['status'] !== $p->expect) {
-                if ($r['status'] === 404 && $p->expect === 200) {
-                    $this->warnings[] = $p->urlPath . ' answers 404 in the dynamic site too (the router does not serve it, or base_url is unset for a sitemap or feed), so it is not exported.';
-                    continue;
-                }
-                throw new BuildException(sprintf('KIP_E_BUILD_RENDER: %s answered %d, expected %d.', $p->urlPath, $r['status'], $p->expect));
+        $parts = $this->workers === null
+            ? [$this->renderShard($pages, 0, 1)]
+            : $this->workers->run();
+        $rendered = [];
+        $warned = [];
+        $digest = self::digest($pages);
+        foreach ($parts as $part) {
+            if ($part['digest'] !== $digest) {
+                throw new BuildException('KIP_E_BUILD_WORKERS: a worker saw different content than this build did (the site changed while it was building). Run the build again.');
             }
-            $t = self::targetPath($p);
-            $body = $p->format === self::FORMAT_HTML ? $this->pointFormsAtOrigin($r['body']) : $r['body'];
-            if ($this->clientSearch && $p->urlPath === $this->urls->search()) {
-                $body = $this->withSearchBlock($body);
+            $rendered += $part['files'];
+            $warned += $part['warnings'];
+        }
+        ksort($warned);
+        array_push($this->warnings, ...array_values($warned));
+        foreach ($pages as $i => $p) {
+            if (isset($rendered[$i])) {
+                $files[$rendered[$i]->target] = $rendered[$i];
             }
-            $files[$t] = new File($t, Delivery::contentType($t), Delivery::cacheControl($t), $body);
         }
         foreach ($this->generated() as $f) {
             $files[$f->target] = $f;
@@ -258,6 +264,55 @@ final class Exporter
         }
         ksort($files, SORT_STRING);
         return array_values($files);
+    }
+
+    /**
+     * Renders the pages whose position in the list is $shard modulo $of, in the same process and
+     * through the same kernel a single-process build uses. A page the router does not serve comes
+     * back as a warning instead of a file. Keys are positions in $pages, so shards merge back into
+     * the order a single process would have produced. Striping (not chunking) keeps deep listing
+     * pages, which cost the most, spread evenly across shards.
+     *
+     * @param list<Page> $pages
+     * @return array{files: array<int, File>, warnings: array<int, string>, digest: string} digest fingerprints the page list this shard saw
+     * @throws BuildException when a route fails with anything but "not found"
+     */
+    public function renderShard(array $pages, int $shard, int $of): array
+    {
+        $files = [];
+        $warnings = [];
+        foreach ($pages as $i => $p) {
+            if ($i % $of !== $shard) {
+                continue;
+            }
+            $r = ($this->render)($p->request(), $p->query);
+            if ($r['status'] !== $p->expect) {
+                if ($r['status'] === 404 && $p->expect === 200) {
+                    $warnings[$i] = $p->urlPath . ' answers 404 in the dynamic site too (the router does not serve it, or base_url is unset for a sitemap or feed), so it is not exported.';
+                    continue;
+                }
+                throw new BuildException(sprintf('KIP_E_BUILD_RENDER: %s answered %d, expected %d.', $p->urlPath, $r['status'], $p->expect));
+            }
+            $t = self::targetPath($p);
+            $body = $p->format === self::FORMAT_HTML ? $this->pointFormsAtOrigin($r['body']) : $r['body'];
+            if ($this->clientSearch && $p->urlPath === $this->urls->search()) {
+                $body = $this->withSearchBlock($body);
+            }
+            $files[$i] = new File($t, Delivery::contentType($t), Delivery::cacheControl($t), $body);
+        }
+        return ['files' => $files, 'warnings' => $warnings, 'digest' => self::digest($pages)];
+    }
+
+    /** @param list<Page> $pages */
+    private static function digest(array $pages): string
+    {
+        return md5(implode("\n", array_map(static fn(Page $p): string => $p->format . ' ' . $p->urlPath, $pages)));
+    }
+
+    /** Render pages in worker processes instead of this one. Output is byte-identical; only the time changes. */
+    public function useWorkers(Workers $workers): void
+    {
+        $this->workers = $workers;
     }
 
     /**

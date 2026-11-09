@@ -56,4 +56,31 @@ final class BuildWithoutAppDirTest extends TestCase
         self::assertStringContainsString('--out=DIR', $err);
         self::assertStringContainsString('public_dir', $err, 'the message also names the assets setting');
     }
+
+    /** The installed command reads the config from --config, so its build workers must be handed the same file. */
+    public function testWorkersReadTheConfigFileGivenOnTheCommandLineFromAnyDirectory(): void
+    {
+        self::assertSame(0, $this->kipcms('cms:reindex')[0]);
+        $run = function (string $jobs, string $dist): string {
+            $cmd = 'cd / && ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/bin/kipcms')
+                . ' --config=' . escapeshellarg($this->fx->root . '/config.php') . ' cms:build --jobs=' . $jobs . ' --out=' . escapeshellarg($dist) . ' 2>&1';
+            exec('env -u KIP_CONFIG ' . $cmd, $lines, $code);
+            self::assertSame(0, $code, implode("\n", $lines));
+            return implode("\n", $lines);
+        };
+        $one = $this->fx->root . '/one';
+        $many = $this->fx->root . '/many';
+        $run('1', $one);
+        $run('auto', $many);
+        $snapshot = static function (string $dir): array {
+            $files = [];
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)) as $f) {
+                $files[substr($f->getPathname(), strlen($dir) + 1)] = (string) file_get_contents($f->getPathname());
+            }
+            ksort($files);
+            return $files;
+        };
+        self::assertFileExists($many . '/blog/alpha/index.html');
+        self::assertSame($snapshot($one), $snapshot($many));
+    }
 }

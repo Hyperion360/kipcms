@@ -415,6 +415,65 @@ final class BuildTest extends TestCase
         self::assertMatchesRegularExpression('/: 0 written, \d+ unchanged\.$/m', $out);
     }
 
+    /** @return array<string, string> every file under $dir, keyed by its path, valued by its bytes */
+    private function snapshot(string $dir): array
+    {
+        $files = [];
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $f) {
+            $files[substr($f->getPathname(), strlen($dir) + 1)] = (string) file_get_contents($f->getPathname());
+        }
+        ksort($files);
+        return $files;
+    }
+
+    public function testWorkerProcessesWriteExactlyTheBytesOneProcessWrites(): void
+    {
+        $one = $this->fx->root . '/one';
+        $many = $this->fx->root . '/many';
+        [$code, $out] = $this->kip('cms:build --jobs=1 --out=' . escapeshellarg($one));
+        self::assertSame(0, $code, $out);
+        [$code, $out] = $this->kip('cms:build --jobs=3 --out=' . escapeshellarg($many));
+        self::assertSame(0, $code, $out);
+        $expected = $this->snapshot($one);
+        self::assertGreaterThan(5, count($expected));
+        self::assertSame($expected, $this->snapshot($many));
+    }
+
+    public function testWorkerProcessesCarryTheOriginAndTheOtherRenderFlagsThrough(): void
+    {
+        $one = $this->fx->root . '/one';
+        $many = $this->fx->root . '/many';
+        $flags = ' --origin=https://origin.example.com --alias-pages --client-search';
+        [$code, $out] = $this->kip('cms:build' . $flags . ' --out=' . escapeshellarg($one));
+        self::assertSame(0, $code, $out);
+        [$code, $out] = $this->kip('cms:build --jobs=2' . $flags . ' --out=' . escapeshellarg($many));
+        self::assertSame(0, $code, $out);
+        self::assertSame($this->snapshot($one), $this->snapshot($many));
+        self::assertStringContainsString('https://origin.example.com/members/join', (string) file_get_contents($many . '/blog/alpha/index.html'));
+    }
+
+    public function testWorkerWarningsComeBackInPageOrder(): void
+    {
+        $this->fx->write('settings.json', json_encode(['name' => 'No Base'], JSON_THROW_ON_ERROR));
+        $this->fx->reindex();
+        $one = $this->fx->root . '/one';
+        $many = $this->fx->root . '/many';
+        [, $outOne] = $this->kip('cms:build --out=' . escapeshellarg($one));
+        [, $outMany] = $this->kip('cms:build --jobs=4 --out=' . escapeshellarg($many));
+        self::assertStringContainsString('Note: ', $outOne, 'the fixture must produce at least one warning for this test to mean anything');
+        self::assertSame($outOne, str_replace($many, $one, $outMany));
+    }
+
+    public function testTheCliRejectsBadJobsAndWorkerFlags(): void
+    {
+        foreach (['--jobs=0', '--jobs=-2', '--jobs=many', '--jobs=', '--worker=0/2', '--worker-out=x', '--worker=2/2 --worker-out=x --jobs=2', '--worker=bad --worker-out=x'] as $args) {
+            [$code, $out] = $this->kip('cms:build --out=' . escapeshellarg($this->out) . ' ' . $args);
+            self::assertSame(2, $code, $args);
+            self::assertStringContainsString('Usage: php bin/kip cms:build', $out);
+        }
+    }
+
     public function testTheCliPassesTheOriginThrough(): void
     {
         [$code, $out] = $this->kip('cms:build --out=' . escapeshellarg($this->out) . ' --origin=https://origin.example.com');

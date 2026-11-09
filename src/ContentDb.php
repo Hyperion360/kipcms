@@ -11,7 +11,7 @@ namespace Kip\Cms;
 final class ContentDb
 {
     /** Rebuilt from files by Indexer::rebuild(). */
-    public const DISPOSABLE = ['content_index', 'authors', 'content_tags', 'content_search', 'content_html'];
+    public const DISPOSABLE = ['content_index', 'authors', 'content_tags', 'content_search', 'content_html', 'content_related'];
     /** Never touched by a rebuild. */
     public const PERSISTENT = ['revisions', 'media_index', 'members', 'redirects', 'events', 'gsc_pages', 'gsc_queries'];
 
@@ -54,7 +54,13 @@ final class ContentDb
     public static function migrate(\PDO $db, string $ftsModule = 'fts5'): void
     {
         self::probeFts5($db, $ftsModule);
+        $hadRelated = $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'content_related'")->fetchColumn() !== false;
+        $hadContent = $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'content_index'")->fetchColumn() !== false;
         $db->exec(self::SCHEMA);
+        if ($hadContent && !$hadRelated) {
+            // A database made before related posts were stored: blank the stamps so the next scan re-reads every file and fills them in.
+            $db->exec("UPDATE content_index SET file_hash = '', file_mtime = 0");
+        }
         self::upgrade($db);
         $db->exec("CREATE VIRTUAL TABLE IF NOT EXISTS content_search USING $ftsModule(title, summary, body)");
     }
@@ -68,6 +74,15 @@ final class ContentDb
             // Rows made before the column existed have no body hash. Blank the file hash and stamp so the
             // next scan re-reads each file and fills it in; a same-bytes pass would leave it empty.
             $db->exec("UPDATE content_index SET file_hash = '', file_mtime = 0");
+        }
+        // The listing queries sort by date then path. With path in the index they read rows already in order,
+        // with no temporary sort; an index made before that has to be dropped and rebuilt, since IF NOT EXISTS keeps the old one.
+        foreach (['idx_content_feed' => 'content_index(type, status, published_at_utc DESC, path)', 'idx_content_author' => 'content_index(author, type, status, published_at_utc DESC, path)'] as $name => $on) {
+            $have = array_column($db->query("PRAGMA index_info($name)")->fetchAll(), 'name');
+            if ($have !== [] && !in_array('path', $have, true)) {
+                $db->exec("DROP INDEX $name");
+                $db->exec("CREATE INDEX $name ON $on");
+            }
         }
         $cols = array_column($db->query('PRAGMA table_info(revisions)')->fetchAll(), 'name');
         if (!in_array('reason', $cols, true)) {
@@ -98,9 +113,9 @@ CREATE TABLE IF NOT EXISTS content_index (
   body_hash TEXT NOT NULL DEFAULT '',
   indexed_at TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS idx_content_feed ON content_index(type, status, published_at_utc DESC);
+CREATE INDEX IF NOT EXISTS idx_content_feed ON content_index(type, status, published_at_utc DESC, path);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_content_slug ON content_index(type, slug) WHERE status != 'draft';
-CREATE INDEX IF NOT EXISTS idx_content_author ON content_index(author, type, status, published_at_utc DESC);
+CREATE INDEX IF NOT EXISTS idx_content_author ON content_index(author, type, status, published_at_utc DESC, path);
 
 CREATE TABLE IF NOT EXISTS authors (
   id TEXT PRIMARY KEY,
@@ -120,6 +135,15 @@ CREATE TABLE IF NOT EXISTS content_tags (tag TEXT NOT NULL, path TEXT NOT NULL, 
 CREATE INDEX IF NOT EXISTS idx_content_tags_path ON content_tags (path);
 
 CREATE TABLE IF NOT EXISTS content_html (path TEXT PRIMARY KEY, html TEXT NOT NULL);
+-- The up-to-three related posts for each post, worked out by the indexer so a post page reads them
+-- with a LEFT JOIN instead of searching every post that shares a tag. Derived from the files; rebuilt with the rest.
+CREATE TABLE IF NOT EXISTS content_related (
+  path TEXT NOT NULL,
+  rank INTEGER NOT NULL,
+  slug TEXT NOT NULL,
+  title TEXT NOT NULL,
+  PRIMARY KEY (path, rank)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS cms_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 
 CREATE TABLE IF NOT EXISTS revisions (

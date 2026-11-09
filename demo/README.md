@@ -125,6 +125,10 @@ Uploads skip anything unchanged: the build asks the store for each object's ETag
 
 Add `--client-search` and the static `/search` page gets one small script, `kip-search.js`, that reads `search-index.json` in the browser and lists matches for `?q=`. This is the one exception to the no-script default, and it is opt-in and static only: the live site never serves it. The script builds results with `textContent`, so nothing from the index is parsed as markup. Without JavaScript the page shows a plain link to `search-without-javascript.html`, which explains the form and points at the blog.
 
+### Faster builds on big sites
+
+Add `--jobs=N` (or `--jobs=auto`, which uses your CPU cores up to four) and the build renders pages in N separate PHP processes. Each worker opens its own app and database connection, renders every Nth page, and hands the result back; the parent then writes the files exactly as before. The output is byte for byte what a single-process build writes. It costs nothing to install, but it needs `proc_open`; where a host disables it, the build says so and runs in one process. On a test site of 5,000 posts, four workers cut the build from about eight seconds to under four. Starting workers takes a moment, so leave it off for small sites.
+
 ### Forms in static mode
 
 Search works without JavaScript by submitting to the origin, and `search-index.json` holds every public page's title, summary and the start of its text for a client-side search script to read. The members form posts to `--origin` too (or set `KIP_ORIGIN`, or `static_origin` in `config.php`).

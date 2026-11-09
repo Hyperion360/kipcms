@@ -39,23 +39,16 @@ final class Query
     /** @return array{0: string, 1: list<mixed>} */
     public static function postSql(string $slug): array
     {
-        $related = self::RELATED;
         return [
             "SELECT ci.path, ci.slug, ci.title, ci.summary, ci.author, a.name AS author_name, ci.published_at, ci.published_at_utc,
                     ci.updated_at, ci.og_image, ci.noindex, ci.meta, a.bio AS author_bio, a.url AS author_url, a.meta AS author_meta, h.html,
-                    (SELECT json_group_array(json_object('slug', rel.slug, 'title', rel.title))
-                       FROM (SELECT r.slug, r.title
-                               FROM content_tags t1
-                               CROSS JOIN content_tags t2 ON t2.tag = t1.tag
-                               CROSS JOIN content_index r ON r.path = t2.path
-                              WHERE t1.path = ci.path AND r.path != ci.path AND r.type = 'post' AND r.status = 'published'
-                              GROUP BY r.path
-                              ORDER BY r.published_at_utc DESC, r.path
-                              LIMIT $related) rel) AS related_json
+                    rel.slug AS rel_slug, rel.title AS rel_title
                FROM content_index ci
                JOIN content_html h ON h.path = ci.path
                LEFT JOIN authors a ON a.id = ci.author
-              WHERE ci.type = 'post' AND ci.slug = ? AND ci.status != 'draft' AND ci.status = 'published'",
+               LEFT JOIN content_related rel ON rel.path = ci.path
+              WHERE ci.type = 'post' AND ci.slug = ? AND ci.status != 'draft' AND ci.status = 'published'
+              ORDER BY rel.rank",
             [$slug],
         ];
     }
@@ -240,11 +233,19 @@ final class Query
     /** @return array<string, mixed>|null */
     public function post(string $slug): ?array
     {
-        $row = $this->db->one(...self::postSql($slug));
-        if ($row === null) {
+        $rows = $this->db->all(...self::postSql($slug));
+        if ($rows === []) {
             return null;
         }
-        $row['related'] = self::decodeList($row['related_json'] ?? null);
+        // One query: the post joined to its (up to three) related rows, so the post columns repeat on each row.
+        $row = $rows[0];
+        $row['related'] = [];
+        foreach ($rows as $r) {
+            if ($r['rel_slug'] !== null) {
+                $row['related'][] = ['slug' => $r['rel_slug'], 'title' => $r['rel_title']];
+            }
+        }
+        unset($row['rel_slug'], $row['rel_title']);
         $row['tags'] = self::tagsOf($row['meta'] ?? null);
         return $row;
     }
