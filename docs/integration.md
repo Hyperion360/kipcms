@@ -6,7 +6,7 @@ KipCMS is a package, not an app. You add it to a Kip app with Composer and one c
 
 KipCMS needs PHP 8.3 or newer with `pdo_sqlite` (and an SQLite build with FTS5), and the Kip framework.
 
-The route table KipCMS relies on is not in a framework release yet, so for now the framework comes from its branch. Both packages live in private GitHub repositories, so Composer needs a GitHub token it can use (see "Private Repositories" below). Add both repositories and allow dev versions in your app's `composer.json`:
+KipCMS requires Kip framework `^0.8.0`, the first release line with the route table. Until the framework is listed on Packagist, Composer reads it from its GitHub repository. KipCMS lives in a private GitHub repository, so Composer needs a GitHub token it can use (see "Private Repositories" below). Add both repositories and allow dev versions in your app's `composer.json`:
 
 ```json
 {
@@ -21,9 +21,9 @@ The route table KipCMS relies on is not in a framework release yet, so for now t
 
 Then run:
 
-    composer require kip/cms:dev-main kip/framework:dev-feat/route-table
+    composer require kip/cms:dev-main
 
-Once the framework releases the route table, KipCMS will require `kip/framework` at `^0.7`, the repositories entries go away, and `minimum-stability` can go back to `stable`. Until then `dev-feat/route-table` is the honest requirement: an older framework has no route table and KipCMS will not mount.
+KipCMS requires `kip/framework` at `^0.8.0`. An older framework has no route table and KipCMS will not mount. Once both packages are on Packagist, the repositories entries go away and `minimum-stability` can go back to `stable`.
 
 Composer also links `vendor/bin/kipcms`, the command line for an app that has no bin script of its own. It reads `config.php` in the working directory, or `--config=PATH`, or the `KIP_CONFIG` variable, and mounts the site with the options under the config's `cms` key:
 
@@ -150,7 +150,7 @@ While the repositories are private, `composer require` asks GitHub for a zip of 
 
 ## Known Limits in a Host App
 
-- **A kipsaas-based app cannot install KipCMS yet.** kipsaas pins `kip/framework` to `^0.5.0`, and KipCMS needs the unreleased route table, so Composer finds no version that satisfies both. This resolves when the framework releases the route table, KipCMS moves to `^0.7`, and kipsaas raises its own constraint.
+- **A kipsaas-based app cannot install KipCMS yet.** kipsaas pins `kip/framework` to `^0.5.0`, and KipCMS needs the route table from `^0.8.0`, so Composer finds no version that satisfies both. This resolves when kipsaas raises its own constraint.
 - **A template, config or route change needs `cms:deploy`.** The page cache is cleared by content writes, not by code changes. Run `vendor/bin/kipcms cms:deploy` (or `php bin/kip cms:deploy`) as the last step of a release.
 - **Addresses follow titles.** A new post's slug is made from its title until it is edited by hand, so renaming a title before the first save changes the address. After publishing, a slug change writes a redirect from the old address.
 - **The session cookie is shared.** KipCMS uses the one session your app starts. Set `cms.session_name` only if your app does not already name its cookie.

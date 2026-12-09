@@ -45,7 +45,7 @@ final class PackagingTest extends TestCase
         self::assertSame(['Kip\\Cms\\' => 'src/'], $m['autoload']['psr-4']);
         self::assertArrayNotHasKey('Kip\\Cms\\Tests\\', $m['autoload']['psr-4']);
         self::assertSame(['php', 'ext-pdo', 'ext-pdo_sqlite', 'kip/framework'], array_keys($m['require']));
-        self::assertSame('dev-feat/route-table', $m['require']['kip/framework'], 'update to ^0.7 once the route table is released');
+        self::assertSame('^0.8.0', $m['require']['kip/framework']);
         $attrs = (string) file_get_contents(dirname(__DIR__) . '/.gitattributes');
         foreach (['/demo', '/tests'] as $dir) {
             self::assertStringContainsString($dir . ' export-ignore', $attrs);
@@ -63,9 +63,9 @@ final class PackagingTest extends TestCase
     public function testTheFrameworkRequirementIsDocumentedWithTheRepositoryEntry(): void
     {
         $doc = (string) file_get_contents(dirname(__DIR__) . '/docs/integration.md');
-        self::assertStringContainsString('dev-feat/route-table', $doc);
         self::assertStringContainsString('"url": "https://github.com/Hyperion360/kip.git"', $doc);
-        self::assertStringContainsString('^0.7', $doc);
+        self::assertStringContainsString('^0.8.0', $doc);
+        self::assertStringNotContainsString('route-table', $doc);
     }
 
     /** @return array{0: int, 1: string, 2: string} */

@@ -27,7 +27,7 @@ KipCMS is built on the Kip framework, needs PHP 8.3 or newer, and has no runtime
 
 Open `http://127.0.0.1:8080/`. The admin is at `/admin/cms`. The demo ships ten files in `demo/content/` that all pass the publish gate.
 
-The demo installs the Kip framework from its GitHub branch (`dev-feat/route-table`), so Composer needs access to that private repository. To add KipCMS to your own Kip app instead, read `docs/integration.md`.
+The demo installs the Kip framework release `v0.8.0` (`^0.8.0`) from its GitHub repository, and KipCMS itself is private, so Composer needs a GitHub token that can read it. To add KipCMS to your own Kip app instead, read `docs/integration.md`.
 
 ## Write Something
 
