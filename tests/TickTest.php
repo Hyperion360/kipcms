@@ -18,7 +18,7 @@ final class TickTest extends TestCase
     {
         $this->fx = new Fixture();
         $this->fx->seed();
-        // "Coming Later" is scheduled for 2026-12-01T09:00:00Z.
+        // "Coming Later" is scheduled for 2099-12-01T09:00:00Z.
         $this->now = (int) strtotime('2026-11-01T12:00:00Z');
         $this->fx->clock = $this->now;
         $this->fx->reindex();
@@ -49,16 +49,16 @@ final class TickTest extends TestCase
         $r = $this->tick()->run();
         self::assertTrue($r->ran);
         self::assertSame([], $r->flipped);
-        self::assertSame('scheduled', $this->fileStatus('posts/2026-12-01-later.md'));
+        self::assertSame('scheduled', $this->fileStatus('posts/2099-12-01-later.md'));
         self::assertSame(404, $this->get('/blog/coming-later')->status);
     }
 
     public function testDuePostFlipsOnceInTheFileAndGoesLive(): void
     {
-        $this->now = (int) strtotime('2026-12-01T09:00:00Z');
+        $this->now = (int) strtotime('2099-12-01T09:00:00Z');
         $first = $this->tick()->run();
-        self::assertSame(['posts/2026-12-01-later.md'], $first->flipped);
-        self::assertSame('published', $this->fileStatus('posts/2026-12-01-later.md'));
+        self::assertSame(['posts/2099-12-01-later.md'], $first->flipped);
+        self::assertSame('published', $this->fileStatus('posts/2099-12-01-later.md'));
         self::assertSame(200, $this->get('/blog/coming-later')->status);
 
         $second = $this->tick()->run();
@@ -68,10 +68,10 @@ final class TickTest extends TestCase
 
     public function testFlipKeepsFrontmatterOrderAndBody(): void
     {
-        $this->now = (int) strtotime('2026-12-02T00:00:00Z');
-        $before = file_get_contents($this->fx->content . '/posts/2026-12-01-later.md');
+        $this->now = (int) strtotime('2099-12-02T00:00:00Z');
+        $before = file_get_contents($this->fx->content . '/posts/2099-12-01-later.md');
         $this->tick()->run();
-        $after = file_get_contents($this->fx->content . '/posts/2026-12-01-later.md');
+        $after = file_get_contents($this->fx->content . '/posts/2099-12-01-later.md');
         self::assertSame(str_replace('status: scheduled', 'status: published', (string) $before), $after);
     }
 
@@ -83,10 +83,10 @@ final class TickTest extends TestCase
         self::assertSame('HIT', (string) $this->get('/')->headers['X-Kip-Cache']);
         self::assertStringNotContainsString('Coming Later', $this->get('/')->body);
 
-        $this->now = (int) strtotime('2026-12-01T09:00:30Z');
+        $this->now = (int) strtotime('2099-12-01T09:00:30Z');
         // What public/index.php does: tick first, then handle().
         $r = $this->tick()->lazy();
-        self::assertSame(['posts/2026-12-01-later.md'], $r->flipped);
+        self::assertSame(['posts/2099-12-01-later.md'], $r->flipped);
 
         $home = $this->get('/');
         self::assertSame('MISS', (string) $home->headers['X-Kip-Cache']);
@@ -171,21 +171,21 @@ final class TickTest extends TestCase
 
     public function testOneBrokenScheduledFileDoesNotWedgeTheTick(): void
     {
-        $this->fx->write('posts/2026-12-01-early.md', $this->fx->post('Early', '2026-12-01T08:00:00Z', "slug: early\n", "Soon.\n", 'scheduled'), 1_700_000_100);
+        $this->fx->write('posts/2099-12-01-early.md', $this->fx->post('Early', '2099-12-01T08:00:00Z', "slug: early\n", "Soon.\n", 'scheduled'), 1_700_000_100);
         $this->fx->reindex();
-        $this->fx->write('posts/2026-12-01-early.md', "---\ntitle: [oops\n---\nbody\n", 1_700_000_200);
-        $this->now = (int) strtotime('2026-12-02T00:00:00Z');
+        $this->fx->write('posts/2099-12-01-early.md', "---\ntitle: [oops\n---\nbody\n", 1_700_000_200);
+        $this->now = (int) strtotime('2099-12-02T00:00:00Z');
 
         $r = $this->tick()->run();
         self::assertTrue($r->ran);
-        self::assertSame(['posts/2026-12-01-later.md'], $r->flipped, 'the healthy file still publishes');
-        self::assertArrayHasKey('posts/2026-12-01-early.md', $r->errors);
-        self::assertStringContainsString('KIP_E_FRONTMATTER_SYNTAX', $r->errors['posts/2026-12-01-early.md']);
+        self::assertSame(['posts/2099-12-01-later.md'], $r->flipped, 'the healthy file still publishes');
+        self::assertArrayHasKey('posts/2099-12-01-early.md', $r->errors);
+        self::assertStringContainsString('KIP_E_FRONTMATTER_SYNTAX', $r->errors['posts/2099-12-01-early.md']);
         // The old row is kept: still scheduled, retried and reported again next tick.
-        $status = $this->fx->pdo()->query("SELECT status FROM content_index WHERE path = 'posts/2026-12-01-early.md'")->fetchColumn();
+        $status = $this->fx->pdo()->query("SELECT status FROM content_index WHERE path = 'posts/2099-12-01-early.md'")->fetchColumn();
         self::assertSame('scheduled', $status);
         $again = $this->tick()->run();
-        self::assertArrayHasKey('posts/2026-12-01-early.md', $again->errors);
+        self::assertArrayHasKey('posts/2099-12-01-early.md', $again->errors);
     }
 
     public function testANewBrokenFileIsReportedNotThrown(): void
@@ -197,9 +197,9 @@ final class TickTest extends TestCase
 
     public function testFlipLeavesAPublishRevisionOfTheScheduledText(): void
     {
-        $rel = 'posts/2026-12-01-later.md';
+        $rel = 'posts/2099-12-01-later.md';
         $before = (string) file_get_contents($this->fx->content . '/' . $rel);
-        $this->now = (int) strtotime('2026-12-01T09:00:00Z');
+        $this->now = (int) strtotime('2099-12-01T09:00:00Z');
         $this->tick()->run();
         $rows = $this->fx->pdo()->query("SELECT reason, body FROM revisions WHERE path = '$rel'")->fetchAll();
         self::assertCount(1, $rows);
@@ -209,7 +209,7 @@ final class TickTest extends TestCase
 
     public function testFlipWaitsForTheSaveLock(): void
     {
-        $this->now = (int) strtotime('2026-12-01T09:00:00Z');
+        $this->now = (int) strtotime('2099-12-01T09:00:00Z');
         $cfg = $this->fx->root . '/config.json';
         file_put_contents($cfg, json_encode(['db' => $this->fx->config()['db'], 'content_dir' => $this->fx->content, 'data_dir' => $this->fx->data, 'cache_db' => $this->fx->config()['cache_db']]));
         $lock = fopen($this->fx->data . '/kip-save.lock', 'c');
@@ -220,22 +220,22 @@ final class TickTest extends TestCase
         self::assertIsResource($proc);
         usleep(1_500_000);
         self::assertTrue(proc_get_status($proc)['running'], 'the flip must wait while a save holds the lock');
-        self::assertSame('scheduled', $this->fileStatus('posts/2026-12-01-later.md'));
+        self::assertSame('scheduled', $this->fileStatus('posts/2099-12-01-later.md'));
         flock($lock, LOCK_UN);
         fclose($lock);
         $out = stream_get_contents($pipes[1]);
         proc_close($proc);
-        self::assertSame('["posts\/2026-12-01-later.md"]', $out);
-        self::assertSame('published', $this->fileStatus('posts/2026-12-01-later.md'));
+        self::assertSame('["posts\/2099-12-01-later.md"]', $out);
+        self::assertSame('published', $this->fileStatus('posts/2099-12-01-later.md'));
     }
 
     public function testASaveThatLandsFirstWinsOverTheFlip(): void
     {
         // The index still says scheduled, but the file was changed back to a draft by a save.
-        $rel = 'posts/2026-12-01-later.md';
+        $rel = 'posts/2099-12-01-later.md';
         $abs = $this->fx->content . '/' . $rel;
         file_put_contents($abs, str_replace('status: scheduled', 'status: draft', (string) file_get_contents($abs)));
-        $this->now = (int) strtotime('2026-12-02T00:00:00Z');
+        $this->now = (int) strtotime('2099-12-02T00:00:00Z');
         $r = $this->tick()->run();
         self::assertNotContains($rel, $r->flipped);
         self::assertSame('draft', $this->fileStatus($rel));

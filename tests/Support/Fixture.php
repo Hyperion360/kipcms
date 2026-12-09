@@ -122,7 +122,7 @@ final class Fixture
         $this->write('posts/2026-10-28-beta.md', $this->post('Beta', '2026-10-28T09:00:00Z', "tags: [cms]\n", "Second post about caching.\n"));
         $this->write('posts/2026-10-29-gamma.md', $this->post('Gamma', '2026-10-29T09:00:00Z', "tags: [seo, cms]\n", "Third post about <script>alert(1)</script> markup.\n"));
         $this->write('posts/2026-10-30-draft.md', $this->post('Secret Draft', '2026-10-30T09:00:00Z', "tags: [cms]\n", "Never public.\n", 'draft'));
-        $this->write('posts/2026-12-01-later.md', $this->post('Coming Later', '2026-12-01T09:00:00Z', "tags: [cms]\n", "Not yet.\n", 'scheduled'));
+        $this->write('posts/2099-12-01-later.md', $this->post('Coming Later', '2099-12-01T09:00:00Z', "tags: [cms]\n", "Not yet.\n", 'scheduled'));
         $this->write('pages/about.md', "---\ntitle: About\ntype: page\nstatus: published\nsummary: About this site\n---\nAbout page with a zebra.\n");
         $this->write('pages/hidden.md', "---\ntitle: Hidden Page\ntype: page\nstatus: draft\n---\nHidden.\n");
         $this->write('docs/guide/01-install.md', "---\ntitle: Install\ntype: docs\nstatus: published\nsummary: How to install\ndocs:\n  section: guide\n  order: 1\n---\nRun composer install.\n");

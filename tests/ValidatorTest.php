@@ -65,7 +65,7 @@ final class ValidatorTest extends TestCase
 
     public function testValidScheduledAndDocsAndPage(): void
     {
-        $this->assertSame([], $this->codes(['status' => 'scheduled', 'published_at' => '2026-12-01T09:00:00Z'] + self::valid()));
+        $this->assertSame([], $this->codes(['status' => 'scheduled', 'published_at' => '2099-12-01T09:00:00Z'] + self::valid()));
         $this->assertSame([], $this->codes(['type' => 'docs', 'docs' => ['section' => 'guide', 'order' => 1]] + self::valid()));
         $this->assertSame([], $this->codes(['type' => 'page', 'slug' => 'about'] + self::valid()));
     }
