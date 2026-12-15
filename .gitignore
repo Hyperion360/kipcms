@@ -11,9 +11,10 @@ demo/data/
 demo/vendor/
 .kip-*.lock
 demo/public/media/
+/demo/dist/
 demo/app/schedule.lock
 
-# Private working material: local only, never committed (see AGENTS.md)
+# Private working material: local only, never committed (see AGENTS.example.md)
 /docs/superpowers/
 /research/
 /qa/
@@ -26,3 +27,5 @@ demo/app/schedule.lock
 /drafts/
 /writing-style-guide.md
 /.claude/
+/AGENTS.md
+/CLAUDE.md

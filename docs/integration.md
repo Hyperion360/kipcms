@@ -6,7 +6,7 @@ KipCMS is a package, not an app. You add it to a Kip app with Composer and one c
 
 KipCMS needs PHP 8.3 or newer with `pdo_sqlite` (and an SQLite build with FTS5), and the Kip framework.
 
-KipCMS requires Kip framework `^0.8.0`, the first release line with the route table. Until the framework is listed on Packagist, Composer reads it from its GitHub repository. KipCMS lives in a private GitHub repository, so Composer needs a GitHub token it can use (see "Private Repository" below). Add both repositories and allow dev versions in your app's `composer.json`:
+KipCMS requires Kip framework `^0.8.0`, the first release line with the route table. Until the framework is listed on Packagist, Composer reads it from its GitHub repository. Add both repositories and allow dev versions in your app's `composer.json`:
 
 ```json
 {
@@ -143,10 +143,6 @@ Set `cms.session_name` to give the cookie its own name. To let your own users in
 ## Settings From the Host
 
 `base_url`, `name`, `language` and `timezone` can come from your app config under `cms`. They win over `content/settings.json`, which stays the fallback. See "Host app values win" in `docs/file-format.md`.
-
-## Private Repository
-
-While the KipCMS repository is private, `composer require` asks GitHub for a zip of it, and that request answers 404 unless Composer has a token. Create a fine-grained token with read access to the KipCMS repository and run `composer config --global github-oauth.github.com <token>`. A 404 on a zipball URL is this problem, not a missing package. The Kip framework repository is public and needs no token. A host that cannot hold a token can clone KipCMS beside the app and use a `path` repository instead.
 
 ## Known Limits in a Host App
 

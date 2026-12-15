@@ -5,7 +5,5 @@
 /handoff-*.md export-ignore
 /phpunit.xml export-ignore
 /phpstan.neon.dist export-ignore
-/AGENTS.md export-ignore
-/CLAUDE.md export-ignore
 /TODOS.md export-ignore
 /.gitattributes export-ignore
