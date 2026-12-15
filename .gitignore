@@ -13,3 +13,17 @@ demo/vendor/
 demo/public/media/
 demo/app/schedule.lock
 qa-full-reports/
+
+# Private working material: local only, never committed (see AGENTS.md)
+/docs/superpowers/
+/research/
+/qa/
+/qa-full-reports/
+/daily-qa-reports/
+/.gstack/
+/TODOS.md
+/handoff-*.md
+/context/
+/drafts/
+/writing-style-guide.md
+/.claude/
