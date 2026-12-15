@@ -12,7 +12,6 @@ demo/vendor/
 .kip-*.lock
 demo/public/media/
 demo/app/schedule.lock
-qa-full-reports/
 
 # Private working material: local only, never committed (see AGENTS.md)
 /docs/superpowers/
