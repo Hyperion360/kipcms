@@ -150,7 +150,7 @@ While the KipCMS repository is private, `composer require` asks GitHub for a zip
 
 ## Known Limits in a Host App
 
-- **A kipsaas-based app cannot install KipCMS yet.** kipsaas pins `kip/framework` to `^0.5.0`, and KipCMS needs the route table from `^0.8.0`, so Composer finds no version that satisfies both. This resolves when kipsaas raises its own constraint.
+- **A kipsaas-based app can install KipCMS.** kipsaas 0.3 and later require `kip/framework ^0.8.0`, the same line KipCMS needs, so Composer resolves both. An app on an older kipsaas release must upgrade first.
 - **A template, config or route change needs `cms:deploy`.** The page cache is cleared by content writes, not by code changes. Run `vendor/bin/kipcms cms:deploy` (or `php bin/kip cms:deploy`) as the last step of a release.
 - **Addresses follow titles.** A new post's slug is made from its title until it is edited by hand, so renaming a title before the first save changes the address. After publishing, a slug change writes a redirect from the old address.
 - **The session cookie is shared.** KipCMS uses the one session your app starts. Set `cms.session_name` only if your app does not already name its cookie.
