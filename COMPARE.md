@@ -1,69 +1,65 @@
 # Why KipCMS
 
-Every claim about KipCMS below maps to a shipped, tested feature. Nothing here is a roadmap item, and where a complaint about another system has no KipCMS answer, it says so.
+KipCMS is built on one belief: your words should live in files you own, a normal person should be able to log in and edit them, and the database should only be an index you can throw away. Every design choice below follows from that, and every claim about KipCMS maps to a shipped, tested feature.
 
-Claims about other systems come from a competitor review done in October 2026, which read their source code and public discussions. Products change. Check a vendor's current documentation before you decide.
+## What We Chose and Why
 
-## The Idea
+1. **Files are the source of truth.** Content is Markdown with a short header, and git holds the history. Systems that keep content in a database turn your writing into something only that system can read, and a restore, a migration, or a vendor change becomes a project. Here, delete the database and `php bin/kip cms:reindex` rebuilds the site (`IndexerTest`, `DemoSmokeTest`).
+2. **Pages are one query.** Each public page is built from one database query, and a test fails if that grows (`QueryBudgetTest`). Sites get slow one extra lookup at a time, one per plugin, so we made the budget a failing test instead of a promise. Cached pages are answered with ETags, and a publish clears only the pages it changes (`CacheInvalidationTest`).
+3. **Search engine basics ship in the core.** Every page has a title, description, canonical link, Open Graph tags, and JSON-LD. The site has a sitemap, a feed, and `robots.txt` (`SeoHeadTest`, `SitemapTest`, `FeedTest`, `RobotsTest`). When SEO comes from a stack of plugins, the plugins fight each other and nobody owns the result.
+4. **Writers and agents use the same files.** The admin edits Markdown. A script writes Markdown. Mistakes come back with a file, a line, a stable code, and a hint (`ValidatorTest`, `FrontmatterTest`, `CliTest`). A second, hidden path for automation drifts away from what the editor does, so there is only one.
+5. **Renames never break links.** Change a slug or move a file and the old address redirects to the new one (`RedirectsTest`). Dead links quietly cost a site its search ranking, so the redirect is automatic.
+6. **Two ways to deliver.** Render on demand on shared PHP hosting, or export static files to a folder or an S3-compatible bucket, with output that matches the live render (`BuildTest`). The files are the same either way, so hosting stays your choice.
 
-Three good ideas have rarely shared a product. Markdown files as content, which is also the easiest authoring surface for a coding agent. A friendly admin that normal people can log in to. And an index that fixes what flat-file systems get wrong, without making the database the owner of your words. KipCMS adds a page cache with targeted invalidation, search engine basics written for you, and hosting that needs nothing beyond ordinary PHP.
+## Against WordPress, Drupal, and Joomla
 
-1. **You own the files.** Content is Markdown with a short header. Git holds the history. Delete the database and `php bin/kip cms:reindex` rebuilds the site (`IndexerTest`, `DemoSmokeTest`).
-2. **It is fast on purpose.** Each public page is built from one database query, and a test fails if that grows (`QueryBudgetTest`). Cached pages are answered with ETags, and a publish clears only the pages it changes (`CacheInvalidationTest`).
-3. **Search engine basics are not a plugin.** Every page has a title, description, canonical link, Open Graph tags, and JSON-LD. The site has a sitemap, a feed, and `robots.txt` (`SeoHeadTest`, `SitemapTest`, `FeedTest`, `RobotsTest`).
-4. **Writers and agents use the same files.** The admin edits Markdown. A script writes Markdown. Mistakes come back with a file, a line, a stable code, and a hint (`ValidatorTest`, `FrontmatterTest`, `CliTest`).
-5. **Renames do not break links.** Change a slug or move a file and the old address redirects to the new one (`RedirectsTest`).
-6. **Two ways to deliver.** Render on demand on shared PHP hosting, or export static files to a folder or an S3-compatible bucket, with output that matches the live render (`BuildTest`).
+We think the plugin layer is the problem. SEO tags, schema, and caching arrive from separate plugins or modules written by different people, and the conflicts and slowdowns start where those meet. A speed study puts the Core Web Vitals pass rate for WordPress sites at 38.4 percent. Drupal has a steep learning curve for the people who run it. Joomla's extension ecosystem is shrinking.
 
-## If You Are Coming from WordPress, Drupal, or Joomla
+KipCMS has no plugin layer, so there is nothing to conflict. SEO, JSON-LD, caching, search, and redirects are in the core and tested. The admin is deliberately small: posts, pages, docs, authors, media, settings, history, and members.
 
-The review found the same pattern: SEO tags, schema, and caching come from a stack of plugins or modules, and the stack is where conflicts and slowdowns start. The sources are a Reddit thread on WordPress speed and a speed study that puts the Core Web Vitals pass rate at 38.4 percent. Drupal's steepest complaint is its learning curve. Joomla's is a shrinking extension ecosystem.
+Pick one of those if you need a large plugin marketplace, a visual page builder, comments, or many languages in one install. KipCMS has none of those.
 
-KipCMS has no plugin layer to conflict with. SEO, JSON-LD, caching, search, and redirects are in the core and tested. The admin is deliberately small: posts, pages, docs, authors, media, settings, history, and members.
+## Against Ghost
 
-A better fit if you need a large plugin marketplace, a visual page builder, comments, or many languages in one install. KipCMS has none of those.
+Ghost has a strong native SEO model, and we borrowed several of its good ideas, including honest meta descriptions that never fall back to an auto-generated excerpt. We differ on hosting and on links. Ghost needs Node and MySQL 8. Renaming a post's slug does not create a redirect, and user redirects are a hand-edited file. It also has no page cache of its own and relies on outside invalidation. A site that breaks its own inbound links when a writer fixes a typo in a title is a design we would not ship.
 
-## If You Are Coming from Ghost
+KipCMS runs on ordinary PHP with SQLite, redirects renamed slugs on its own, and ships its page cache. It has no email newsletters and no paid memberships: the members list is an email list and nothing more.
 
-Ghost has a strong native SEO model, and KipCMS borrows several of its good ideas, including honest meta descriptions that never fall back to an auto-generated excerpt. The differences are in hosting and in what happens to your links. Ghost needs Node and MySQL 8. Per its source, renaming a post's slug does not create a redirect, and user redirects are a hand-edited file. Ghost has no page cache of its own and relies on outside invalidation.
+Pick Ghost if you want a polished rich-text editor and newsletters out of the box. Our admin is server-rendered with no JavaScript. That keeps it small and fast, and it will not feel like Ghost's editor.
 
-KipCMS runs on ordinary PHP with SQLite, redirects renamed slugs automatically, and ships its own page cache. It has no email newsletters and no paid memberships: the members list is an email list and nothing more.
+## Against Strapi, Contentful, Payload, and Storyblok
 
-A better fit if you want a polished rich-text editor and newsletters out of the box.
+Headless systems store content and leave the website to you, so you build and host two things. We think that is the wrong split for most sites. The split has costs of its own: breaking changes between Strapi major versions, admin schema edits that restart the server, Payload dev servers that take 10 to 60 seconds to load, and per-seat and per-environment pricing in Contentful and Storyblok that grows with the team. On a hosted system, your content sits in someone else's database.
 
-## If You Are Coming from Strapi, Contentful, Payload, or Storyblok
+KipCMS is the website and the content store in one, and the content is plain files. A format change is a reindex, not a schema migration. The one thing it lacks is an HTTP API, which v1 does not have.
 
-These are headless systems: they store content and leave the website to you. The review found breaking changes between Strapi major versions, admin schema edits that restart the server, dev servers that take 10 to 60 seconds to load in Payload, and per-seat and per-environment pricing creep in Contentful and tiered plans in Storyblok. Where the system is hosted, content lives in its database or service.
+Pick a headless system if several apps and channels must read the same content through an API.
 
-KipCMS is the website and the content store in one, and the content is plain files. There is no schema to migrate: a format change is a reindex. There is no HTTP API in v1.
+## Against Hugo, Astro, Eleventy, and Jekyll
 
-A better fit if several apps and channels must read the same content through an API.
-
-## If You Are Coming from Hugo, Astro, Eleventy, or Jekyll
-
-Static generators have the best files-as-content story and fast output. Their gap is people: writers have no place to log in, previews need a development setup, and a build tool must run somewhere. Hugo's redirect aliases are written by hand. Astro's documentation theme, Starlight, does not emit JSON-LD.
+Static generators have the best files-as-content story and fast output. We kept both. What they leave out is people: writers have no place to log in, a preview needs a development setup, and a build tool has to run somewhere before anything is live. Hugo's redirect aliases are written by hand. Astro's documentation theme, Starlight, does not emit JSON-LD.
 
 KipCMS keeps the files and adds a writing room over them. Nothing needs to build for the live site, because pages render on demand and are cached. When you want static output anyway, `cms:build` exports it. Docs sites get a sidebar, previous and next links, a table of contents, and search, with no JavaScript.
 
-A better fit if you want the fastest possible build of a large site with a templating language of your own.
+Pick a static generator if you want the fastest possible build of a very large site, or a templating language of your own.
 
-## If You Are Coming from Decap, Tina, or Keystatic
+## Against Decap, Tina, and Keystatic
 
-Git-backed editors prove that Markdown in a repository works. The review found fragile sign-in flows and a dependency on a Node toolchain. KipCMS has a built-in login and admin, and the same files stay editable in git.
+Git-backed editors prove that Markdown in a repository works, and we agree with them. Their sign-in flows are fragile, and they need a Node toolchain beside your site. KipCMS has a built-in login and admin, and the same files stay editable in git.
 
-A better fit if your site already lives in a static generator and you only want an editor bolted on.
+Pick one of those if your site already lives in a static generator and you only want an editor bolted on.
 
-## If You Are Coming from Grav, Statamic, or Kirby
+## Against Grav, Statamic, and Kirby
 
-Flat-file systems share KipCMS's files-first idea. The review found that search and the admin degrade as sites grow, and that relations between content are weak. KipCMS indexes files into SQLite, so listing pages, tags, authors, and full-text search are single indexed queries rather than scans of every file. A manual run on 1,000 posts is in `demo/README.md`.
+Flat-file systems share our files-first idea. Where we part ways is scale: search and the admin slow down as the site grows, because they scan files, and relations between content stay weak. KipCMS indexes the files into SQLite, so listing pages, tags, authors, and full-text search are single indexed queries rather than scans of every file. A manual run on 1,000 posts is in `demo/README.md`.
 
-A better fit if you want a mature add-on ecosystem or a fieldset builder.
+Pick one of those if you want a mature add-on ecosystem or a fieldset builder.
 
-## If You Are Coming from Webflow, Wix, or Squarespace
+## Against Webflow, Wix, and Squarespace
 
-Hosted builders are easy to start and hard to leave: lock-in, thin export, and limited control of SEO. KipCMS content is Markdown you can read in any editor, and you host it yourself.
+Hosted builders are easy to start and hard to leave: lock-in, thin export, and limited control of SEO. We would rather you could walk away at any time. KipCMS content is Markdown you can read in any editor, and you host it yourself.
 
-A better fit if you want drag-and-drop layout and someone else to run the server.
+Pick a hosted builder if you want drag-and-drop layout and someone else to run the server.
 
 ## What KipCMS Deliberately Does Not Build
 
@@ -74,11 +70,11 @@ A better fit if you want drag-and-drop layout and someone else to run the server
 
 ## The Fine Print
 
-- Redirects from addresses that contain a dot or a capital letter cannot fire until the framework router has a hook for them.
 - One database query per page is a budget the tests enforce. A feature that needs more is a design change.
 - The tick that publishes scheduled posts runs about once a minute.
 - The Search Console import has been tested against recorded responses, not a live account.
-- The Performance numbers in `demo/README.md` come from one laptop. Measure your own host.
+- The performance numbers in `demo/README.md` come from one laptop. Measure your own host.
+- Other products change. Check a vendor's current documentation before you decide.
 
 ## Sources
 

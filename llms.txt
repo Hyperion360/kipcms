@@ -78,4 +78,4 @@ Publish gate codes: KIP_E_TYPE_INVALID, KIP_E_STATUS_INVALID, KIP_E_TITLE_REQUIR
 
 Public routes: /, /blog, /blog/<slug>, /tag/<tag>, /author/<id>, /docs, /docs/<section>/<slug>, /docs/search?q=, /search?q=, /<page-slug>, /sitemap.xml, /rss.xml, /robots.txt.
 
-Known limits: redirects from paths with a dot or capital letter do not fire; each public page costs one query; the tick runs about once a minute and only when a page is requested unless cron runs `cms:tick`; the Search Console import needs the owner's credentials.
+Known limits: each public page costs one query; the tick runs about once a minute and only when a page is requested unless cron runs `cms:tick`; the Search Console import needs the owner's credentials.

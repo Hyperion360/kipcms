@@ -61,7 +61,7 @@ That writes `content/posts/<today>-my-first-post.md` as a draft. Fill it in, set
 
 ## What KipCMS Does Not Do
 
-No plugins, themes, or visual page builder. No comments, multiple languages, or multiple sites in one install. No HTTP API: the files and the command line are the interface. It never sends email, so the members list is a list. Redirects from addresses with a dot or a capital letter need a hook in the framework router and do not fire. Every public page is built from one database query, and the tick that publishes scheduled posts runs about once a minute. The Search Console import needs your own free credentials.
+No plugins, themes, or visual page builder. No comments, multiple languages, or multiple sites in one install. No HTTP API: the files and the command line are the interface. It never sends email, so the members list is a list. Every public page is built from one database query, and the tick that publishes scheduled posts runs about once a minute. The Search Console import needs your own free credentials.
 
 ## Tests
 

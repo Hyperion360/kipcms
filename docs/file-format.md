@@ -173,7 +173,7 @@ When two files claim the same slug, the one whose path sorts first wins and the 
 
 ## Renames and Redirects
 
-If you rename a post's slug or move a file, the indexer records a redirect from the old address to the new one. List old addresses yourself with `aliases`, or add one from the command line with `php bin/kip cms:redirect /old /new`. Redirects are permanent (301) by default. Addresses that contain a dot or a capital letter cannot redirect, because the framework router answers 404 before any lookup. The command prints a note when you try.
+If you rename a post's slug or move a file, the indexer records a redirect from the old address to the new one. List old addresses yourself with `aliases`, or add one from the command line with `php bin/kip cms:redirect /old /new`. Redirects are permanent (301) by default. Addresses that contain a dot or a capital letter redirect too, through the app's not-found hook.
 
 When a file moves and its slug changes in the same step, the indexer can only link the new file to the old one if something stays the same. It tries, in order: identical file bytes, the same `id` key in the front matter (any short string you choose and never change), then an identical body of at least 40 characters. If two vanished files share a key, or the match is not unique, it records no redirect rather than guess, so add `aliases` or run `cms:redirect` for those. Give a post an `id` if you expect to rename and rewrite it in one go.
 
