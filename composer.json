@@ -1,6 +1,6 @@
 {
     "name": "kip/cms",
-    "description": "KipCMS: a files-first CMS on the Kip framework",
+    "description": "Flat-file PHP CMS on the Kip framework: Markdown files are the source of truth, SQLite is a rebuildable index, with built-in SEO, static export, and an AI-agent-friendly CLI.",
     "type": "library",
     "license": "MIT",
     "authors": [
@@ -23,14 +23,6 @@
         "phpunit/phpunit": "^11",
         "phpstan/phpstan": "^2.2"
     },
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/Hyperion360/kip.git"
-        }
-    ],
-    "minimum-stability": "dev",
-    "prefer-stable": true,
     "autoload": {
         "psr-4": {
             "Kip\\Cms\\": "src/"
@@ -51,5 +43,22 @@
     },
     "bin": [
         "bin/kipcms"
-    ]
+    ],
+    "keywords": [
+        "cms",
+        "flat-file",
+        "markdown",
+        "sqlite",
+        "static-site-generator",
+        "seo",
+        "blog",
+        "kip",
+        "php"
+    ],
+    "homepage": "https://github.com/Hyperion360/kipcms",
+    "support": {
+        "issues": "https://github.com/Hyperion360/kipcms/issues",
+        "source": "https://github.com/Hyperion360/kipcms",
+        "security": "https://github.com/Hyperion360/kipcms/blob/main/SECURITY.md"
+    }
 }

@@ -6,24 +6,9 @@ KipCMS is a package, not an app. You add it to a Kip app with Composer and one c
 
 KipCMS needs PHP 8.3 or newer with `pdo_sqlite` (and an SQLite build with FTS5), and the Kip framework.
 
-KipCMS requires Kip framework `^0.8.0`, the first release line with the route table. Until the framework is listed on Packagist, Composer reads it from its GitHub repository. Add both repositories and allow dev versions in your app's `composer.json`:
+KipCMS requires Kip framework `^0.8.0`, the first release line with the route table. An older framework has no route table and KipCMS will not mount. Both packages are on Packagist, so one command installs them:
 
-```json
-{
-    "repositories": [
-        { "type": "vcs", "url": "https://github.com/Hyperion360/kip.git" },
-        { "type": "vcs", "url": "https://github.com/Hyperion360/kipcms.git" }
-    ],
-    "minimum-stability": "dev",
-    "prefer-stable": true
-}
-```
-
-Then run:
-
-    composer require kip/cms:dev-main
-
-KipCMS requires `kip/framework` at `^0.8.0`. An older framework has no route table and KipCMS will not mount. Once both packages are on Packagist, the repositories entries go away and `minimum-stability` can go back to `stable`.
+    composer require kip/cms
 
 Composer also links `vendor/bin/kipcms`, the command line for an app that has no bin script of its own. It reads `config.php` in the working directory, or `--config=PATH`, or the `KIP_CONFIG` variable, and mounts the site with the options under the config's `cms` key:
 

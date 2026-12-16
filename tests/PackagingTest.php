@@ -60,10 +60,11 @@ final class PackagingTest extends TestCase
         self::assertStringNotContainsString('MVC-Lite', (string) file_get_contents(dirname(__DIR__) . '/README.md'));
     }
 
-    public function testTheFrameworkRequirementIsDocumentedWithTheRepositoryEntry(): void
+    public function testTheInstallGuideNamesTheFrameworkLineAndNeedsNoRepositoryEntry(): void
     {
         $doc = (string) file_get_contents(dirname(__DIR__) . '/docs/integration.md');
-        self::assertStringContainsString('"url": "https://github.com/Hyperion360/kip.git"', $doc);
+        self::assertStringContainsString('composer require kip/cms', $doc);
+        self::assertStringNotContainsString('"type": "vcs"', $doc);
         self::assertStringContainsString('^0.8.0', $doc);
         self::assertStringNotContainsString('route-table', $doc);
     }
