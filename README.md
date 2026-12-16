@@ -18,7 +18,7 @@ KipCMS is built on the Kip framework, needs PHP 8.3 or newer, and has no runtime
 
 ## Try It
 
-    git clone <this repository> kipcms
+    git clone https://github.com/Hyperion360/kipcms.git kipcms
     cd kipcms/demo
     composer install
     php bin/kip cms:reindex
@@ -27,7 +27,7 @@ KipCMS is built on the Kip framework, needs PHP 8.3 or newer, and has no runtime
 
 Open `http://127.0.0.1:8080/`. The admin is at `/admin/cms`. The demo ships ten files in `demo/content/` that all pass the publish gate.
 
-The demo installs the Kip framework (`^0.8.0`) from Packagist. To add KipCMS to your own Kip app instead, read `docs/integration.md`.
+The demo installs the Kip framework (`^0.8.0`) from Packagist. To add KipCMS to your own Kip app instead, run `composer require kip/cms` ([Packagist](https://packagist.org/packages/kip/cms)) and read `docs/integration.md`.
 
 ## Write Something
 
