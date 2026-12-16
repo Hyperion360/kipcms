@@ -23,14 +23,6 @@
         "phpunit/phpunit": "^11",
         "phpstan/phpstan": "^2.2"
     },
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/Hyperion360/kip.git"
-        }
-    ],
-    "minimum-stability": "dev",
-    "prefer-stable": true,
     "autoload": {
         "psr-4": {
             "Kip\\Cms\\": "src/"
